@@ -230,6 +230,30 @@ aside.sum h3{margin:0 0 12px;font-size:15px}
 .choice[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
 .choice[aria-pressed="true"] .radio{border-color:var(--accent);background:radial-gradient(var(--accent) 45%, transparent 50%)}
 @media (max-width:520px){.choices{grid-template-columns:1fr}}
+h3.sec{font-size:15px;margin:18px 0 4px}
+h3.sec:first-of-type{margin-top:6px}
+.drop{display:flex;flex-direction:column;align-items:center;gap:4px;border:2px dashed var(--line);border-radius:12px;padding:22px;cursor:pointer;background:var(--bg);text-align:center;margin-bottom:6px}
+.drop:hover,.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.up-done{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--accent);background:var(--accent-soft);border-radius:12px;padding:12px 14px;margin-bottom:6px}
+label.btn{display:inline-block}
+.roster-box{border:1px solid var(--accent);border-radius:10px;padding:12px;margin-bottom:16px;background:var(--accent-soft);--c:var(--accent)}
+.roster-box select{width:100%;margin-top:4px;padding:7px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font:inherit;color:inherit}
+.roster-sum{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;font-size:15px}
+.roster-sum .btn{margin-left:auto}
+.rlist{display:grid;gap:6px}
+.rrow{border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--bg)}
+.rrow.cur{border-color:var(--accent)}
+.rtop{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.rno{width:24px;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums;font-size:13px}
+.rname{min-width:60px}
+.ract{margin-left:auto}
+.ract .btn{padding:5px 12px;font-size:13px}
+.pill.none{background:var(--line);color:var(--muted)}
+.rdet{margin-top:6px}
+.rdet summary{cursor:pointer;font-size:13px;color:var(--muted)}
+.rdet textarea{margin-top:6px;min-height:140px;background:var(--surface)}
+.btn.saved{background:var(--comm-soft);border-color:var(--ok);color:var(--ok)}
+.next-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--accent-soft);border:1px solid var(--accent);font-weight:600;font-size:14px}
 </style>
 </head>
 <body>
@@ -237,7 +261,7 @@ aside.sum h3{margin:0 0 12px;font-size:15px}
   <header class="top">
     <div>
       <h1>행발 작성 도우미</h1>
-      <p>고3 행동특성 및 종합의견 · 4단계 입력 후 진심의 정도에 따라 3가지 버전으로 작성</p>
+      <p>고3 행동특성 및 종합의견 · 단계별로 입력하면 진심의 정도에 따라 3가지 버전으로 작성</p>
     </div>
     <div class="byte-rule">나이스 기준 <b>1500바이트</b> 이내 · 한글 3B, 공백·숫자·영문·부호 1B, 줄바꿈 2B</div>
   </header>
@@ -251,6 +275,7 @@ aside.sum h3{margin:0 0 12px;font-size:15px}
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 const AREAS = {
   acad:{label:"학업", color:"var(--acad)", soft:"var(--acad-soft)",
@@ -303,7 +328,7 @@ const OBS = [
   {g:"성격", items:["차분하고 신중함","온화하고 다정함","정서적으로 안정됨","말수는 적지만 진중함","자기만의 속도로 꾸준함"]}
 ];
 const OBS_ALL = OBS.flatMap(o=>o.items);
-const BUILTIN_EX = ["항상 밝은 미소와 긍정적인 태도로 주어진 과제나 역할을 끝까지 완수하기 위해 노력하는 모습이 매우 인상적인 학생임. 1년 동안 급식 도우미로 활약하며 자신이 맡은 역할에 대한 책임감과 성실함이 돋보임. 특히, 결석한 친구가 있을 경우 그 학생의 빈자리까지 채워주는 세심한 배려심과 협력적인 태도로 신뢰를 얻음. 학급과 학교 내에서 좋은 본보기가 되는 태도로 학문적, 인성적 측면에서 모두 높은 평가를 받을 만한 학생임.\n봉사 활동을 단순히 의무로 끝내는 것이 아니라, 자신의 관심 분야와 연계하여 발전시키는 능력을 갖춤. 특히, 식품 생명 과학에 대한 관심을 바탕으로 급식 잔반량을 분석하고, 학생들의 선호도와 잔반량 사이의 상관관계를 연구하는 학급 프로젝트를 진행함. 단순한 봉사 활동을 넘어 학문적으로 탐구하는 태도는 이 학생의 지적 호기심과 탐구 능력을 잘 나타냄.\n교우 관계가 원만하고 친구들을 잘 챙기며 도움을 필요로 하는 친구들에게 먼저 다가가 손을 내미는 모습은 학급에서 없어서는 안 될 중요한 학생임을 느끼게 함. 특히, 외부 활동 시에는 누구보다 먼저 장소에 도착하여 준비하는 리더십을 발휘하며, 친구들이 제자리에 잘 모일 수 있도록 이끌어주는 모습이 매우 인상적임.", "논리적 사고력과 문제해결 역량이 뛰어난 학생으로 특히 컴퓨터 및 정보 분야에서의 탁월한 성취를 보여줌. 학급에서 1인 1역할로 소셜 네트워크 서비스를 활용한 학급 일정 안내를 맡아 꾸준히 봉사함. 이후 이를 전교생을 대상으로 확장하여 '정보 안내 챗봇 제작'을 주제로 프로젝트 봉사활동을 기획하여 1, 2학년 후배들을 위한 선택과목 및 입시 정보를 안내하는 소셜 네트워크 서비스를 활용한 챗봇을 제작함. 이후 자신이 제작한 챗봇을 전교생에게 보급하고 이를 상용화하였으며, 이 내용을 교육과정 설명회장에서 직접 전교생 앞에서 시연하며 활용법을 자세히 설명함. 특히 담당 선생님과 지속적으로 상의하고, 시행착오를 거치며 실용적으로 사용될 수 있도록 개선해 나가는 끈기 있는 모습이 인상적임.\n냉철하고 논리적인 겉모습과는 달리, 학급의 모든 친구들에게 스스럼없이 다가가 말을 걸고 함께 다양한 활동을 할 줄 아는 사교성 또한 돋보임. 학급 내에서는 언제나 친구들에게 친근하게 다가가며, 사람들과의 소통을 적극적으로 즐기는 모습이 인상적임. 친구들이 어려움에 처했을 때에는 누구보다 먼저 도움을 주며, 학급 내에서 중요한 역할을 맡고 있음."];
+const BUILTIN_EX = ["항상 밝은 미소와 긍정적인 태도로 주어진 과제나 역할을 끝까지 완수하기 위해 노력하는 모습이 매우 인상적인 학생임. 1년 동안 급식 도우미로 활약하며 자신이 맡은 역할에 대한 책임감과 성실함이 돋보임. 특히, 결석한 친구가 있을 경우 그 학생의 빈자리까지 채워주는 세심한 배려심과 협력적인 태도로 신뢰를 얻음. 학급과 학교 내에서 좋은 본보기가 되는 태도로 학문적, 인성적 측면에서 모두 높은 평가를 받을 만한 학생임.\n봉사 활동을 단순히 의무로 끝내는 것이 아니라, 자신의 관심 분야와 연계하여 발전시키는 능력을 갖춤. 특히, 식품 생명 과학에 대한 관심을 바탕으로 급식 잔반량을 분석하고, 학생들의 선호도와 잔반량 사이의 상관관계를 연구하는 학급 프로젝트를 진행함. 단순한 봉사 활동을 넘어 학문적으로 탐구하는 태도는 이 학생의 지적 호기심과 탐구 능력을 잘 나타냄.\n교우 관계가 원만하고 친구들을 잘 챙기며 도움을 필요로 하는 친구들에게 먼저 다가가 손을 내미는 모습은 학급에서 없어서는 안 될 중요한 학생임을 느끼게 함. 특히, 외부 활동 시에는 누구보다 먼저 장소에 도착하여 준비하는 리더십을 발휘하며, 친구들이 제자리에 잘 모일 수 있도록 이끌어주는 모습이 매우 인상적임.", "논리적 사고력과 문제해결 역량이 뛰어난 학생으로 특히 컴퓨터 및 정보 분야에서의 탁월한 성취를 보여줌. 학급에서 1인 1역할로 소셜 네트워크 서비스를 활용한 학급 일정 안내를 맡아 꾸준히 봉사함. 이후 이를 전교생을 대상으로 확장하여 '정보 안내 챗봇 제작'을 주제로 프로젝트 봉사활동을 기획하여 1, 2학년 후배들을 위한 선택과목 및 입시 정보를 안내하는 소셜 네트워크 서비스를 활용한 챗봇을 제작함. 이후 자신이 제작한 챗봇을 전교생에게 보급하고 이를 상용화하였으며, 이 내용을 교육과정 설명회장에서 직접 전교생 앞에서 시연하며 활용법을 자세히 설명함. 특히 담당 선생님과 지속적으로 상의하고, 시행착오를 거치며 실용적으로 사용될 수 있도록 개선해 나가는 끈기 있는 모습이 인상적임.\n냉철하고 논리적인 겉모습과는 달리, 학급의 모든 친구들에게 스스럼없이 다가가 말을 걸고 함께 다양한 활동을 할 줄 아는 사교성 또한 돋보임. 학급 내에서는 언제나 친구들에게 친근하게 다가가며, 사람들과의 소통을 적극적으로 즐기는 모습이 인상적임. 친구들이 어려움에 처했을 때에는 누구보다 먼저 도움을 주며, 학급 내에서 중요한 역할을 맡고 있음.", "언제나 예의 바르고 인성이 모범적인 학생임. 자신이 하고자 하는 일에 집중할 줄 알고, 해야 하는 일들은 책임감을 가지고 수행해 내는 모범적인 모습을 보여줌. 지구 지킴이로 활동하며 학급이 청결하게 유지될 수 있도록 애씀. 특히 시키지 않아도 지저분해진 분리수거함을 비우는 등 책임감을 가지고 자신이 맡은 역할을 할 줄 아는 모습이 모범적임. 어떤 일을 맡기더라도 성실히 완수해 낼 것이라는 신뢰를 주며 3년간의 성장 과정을 지켜보았을 때 항상 발전적인 모습을 보여주어 교사에게 큰 보람과 기쁨을 안겨줌.\n1년간 빠짐없이 아침 자율 학습에 참여하였으며, 학습 플래너를 구체적으로 작성하여 자신의 학업 계획을 세우고 자신의 학업 습관을 점검함. 매번 실천할 수 있는 계획을 세우고 이를 반드시 실천하기 위해 노력하는 자기 주도적 학습 역량이 뛰어난 학생임. 학업적으로도 우수할 뿐만 아니라 밝고 긍정적인 성격으로 학급 분위기를 주도하며 친구들과 원만한 관계를 형성함. 특유의 친화력과 따뜻하고 유쾌한 성격으로 학급 내에서 많은 친구들에게 사랑받음. 사교성이 뛰어나 학급의 분위기를 화기애애하게 만들며 학급 내의 누구와도 쉽게 어울리며 주변 친구들에게 좋은 영향을 미침."];
 const BUILTIN_LOW = ["자신이 하고자 하는 일에 대해 자신만의 분명한 계획을 세우고 이를 해내기 위해 노력하는 학생임. 특히 자신이 목표로 하는 대학 및 학과에 입학하기 위해 스스로 해야 할 일의 중요도를 판단하여 선택 후 집중하는 모습을 보여줌. 매일 곧은 자세로 흐트러짐 없이 학습하여 성적의 향상 곡선을 그림. 꼼꼼한 성격을 지녀 교사가 제공한 안내 사항들을 놓치지 않는 모습이 인상적임. 친구들과 협력해야 하는 상황에서도 맡은 역할을 완수하기 위해 노력함. 평소 시간을 효율적으로 관리하고 자기 주도적인 학습 태도를 유지하여 과제를 성실히 수행함. 이러한 태도는 앞으로의 진로에 긍정적인 영향을 미칠 것으로 기대됨."];
 const DEFAULT_VERSIONS = [
   {name:"담백한 기록형", heart:1, desc:"관찰한 사실 중심. 평가 표현은 절제하고 객관적인 어조로 서술"},
@@ -316,7 +341,7 @@ const STEP_META = [
   {t:"학급 활동", s:"1인1역·관찰"},
   {t:"담임 총평", s:"여러 방식으로"},
   {t:"행발 작성", s:"3가지 버전"},
-  {t:"내 예시", s:"어투 맞추기 (선택)"}
+  {t:"시작 준비", s:"엑셀·내 예시"}
 ];
 
 function blankState(keep){
@@ -352,6 +377,7 @@ try{
   }
 }catch(e){}
 S.step = S.exMode ? 0 : 5;
+try{ const rr=JSON.parse(localStorage.getItem("haengbal-roster-v1")||"null"); if(rr && rr.cur!=null && rr.rows[rr.cur]) S.student.name=`${rr.rows[rr.cur].no?rr.rows[rr.cur].no+"번 ":""}${rr.rows[rr.cur].name}`; }catch(e){}
 function persist(){ try{ localStorage.setItem(LS_KEY, JSON.stringify({custom:S.custom, exGood:S.exGood, exLow:S.exLow, exMode:S.exMode, versions:S.versions})); }catch(e){} }
 
 function neisBytes(str){
@@ -376,6 +402,170 @@ function areaShares(){
 }
 const filled = obj => Object.values(obj).filter(v=>String(v).trim()).length;
 
+/* ---------- 학급 명단 (나이스 엑셀) ---------- */
+const NS_MAIN="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+const ROSTER_KEY="haengbal-roster-v1";
+let R=null;
+try{ R=JSON.parse(localStorage.getItem(ROSTER_KEY)||"null"); }catch(e){ R=null; }
+function saveRoster(){
+  try{ if(R) localStorage.setItem(ROSTER_KEY, JSON.stringify(R)); else localStorage.removeItem(ROSTER_KEY); }
+  catch(e){ toast("브라우저 저장 공간이 부족해 명단을 저장하지 못했어요"); }
+}
+const xmlDom = str => new DOMParser().parseFromString(str,"application/xml");
+const colOf = ref => ref.replace(/\d+/g,"");
+const colIdx = col => [...col].reduce((a,c)=>a*26 + c.charCodeAt(0)-64, 0);
+function bufToB64(buf){ const u=new Uint8Array(buf); let s=""; for(let i=0;i<u.length;i+=0x8000) s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000)); return btoa(s); }
+function b64ToBuf(b64){ const s=atob(b64); const u=new Uint8Array(s.length); for(let i=0;i<s.length;i++) u[i]=s.charCodeAt(i); return u; }
+async function parseNeis(buf, fileName){
+  if(typeof JSZip==="undefined") throw new Error("엑셀 처리 도구를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요");
+  const zip = await JSZip.loadAsync(buf);
+  const wbF = zip.file("xl/workbook.xml"); if(!wbF) throw new Error("엑셀(.xlsx) 파일이 아니에요");
+  const wb = xmlDom(await wbF.async("string"));
+  const sheetEl = wb.getElementsByTagNameNS(NS_MAIN,"sheet")[0];
+  const rid = sheetEl.getAttribute("r:id") || sheetEl.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships","id");
+  const rels = xmlDom(await zip.file("xl/_rels/workbook.xml.rels").async("string"));
+  const rel = [...rels.getElementsByTagName("Relationship")].find(r=>r.getAttribute("Id")===rid);
+  let target = rel.getAttribute("Target"); const sheetPath = target.startsWith("/") ? target.slice(1) : "xl/"+target.replace(/^\.\//,"");
+  let shared=[]; const ssF=zip.file("xl/sharedStrings.xml");
+  if(ssF){ const ss=xmlDom(await ssF.async("string")); shared=[...ss.getElementsByTagNameNS(NS_MAIN,"si")].map(si=>[...si.getElementsByTagNameNS(NS_MAIN,"t")].map(t=>t.textContent).join("")); }
+  const sh = xmlDom(await zip.file(sheetPath).async("string"));
+  const cellText = c => { const t=c.getAttribute("t");
+    if(t==="inlineStr") return [...c.getElementsByTagNameNS(NS_MAIN,"t")].map(x=>x.textContent).join("");
+    const v=c.getElementsByTagNameNS(NS_MAIN,"v")[0]; if(!v) return "";
+    return t==="s" ? (shared[+v.textContent]||"") : v.textContent; };
+  const rowEls=[...sh.getElementsByTagNameNS(NS_MAIN,"row")];
+  if(!rowEls.length) throw new Error("시트에 내용이 없어요");
+  const head={}; [...rowEls[0].getElementsByTagNameNS(NS_MAIN,"c")].forEach(c=>{ head[colOf(c.getAttribute("r"))]=cellText(c).replace(/\s/g,""); });
+  const find = f => Object.keys(head).find(k=>f(head[k]));
+  const textCol=find(h=>h.includes("행동특성")), nameCol=find(h=>h==="성명"||h==="이름"), noCol=find(h=>h==="번호"), banCol=find(h=>h==="반"), gradeCol=find(h=>h==="학년");
+  if(!textCol || !nameCol) throw new Error("'성명'과 '행동특성 및 종합의견' 열을 찾지 못했어요. 나이스에서 내려받은 행발 엑셀인지 확인해 주세요");
+  const rows=[];
+  rowEls.slice(1).forEach(rEl=>{
+    const cells={}; [...rEl.getElementsByTagNameNS(NS_MAIN,"c")].forEach(c=>{ cells[colOf(c.getAttribute("r"))]=cellText(c); });
+    const name=(cells[nameCol]||"").trim(); if(!name) return;
+    rows.push({row:+rEl.getAttribute("r"), no:(cells[noCol]||"").trim(), name, text:(cells[textCol]||"").trim(), ver:""});
+  });
+  if(!rows.length) throw new Error("학생 명단을 찾지 못했어요");
+  const first=rowEls[1] ? (()=>{ const m={}; [...rowEls[1].getElementsByTagNameNS(NS_MAIN,"c")].forEach(c=>{ m[colOf(c.getAttribute("r"))]=cellText(c); }); return m; })() : {};
+  return {fileName, b64:bufToB64(buf), sheetPath, textCol, grade:(first[gradeCol]||"").trim(), ban:(first[banCol]||"").trim(), rows, cur:null};
+}
+async function buildNeis(){
+  const zip = await JSZip.loadAsync(b64ToBuf(R.b64));
+  const d = xmlDom(await zip.file(R.sheetPath).async("string"));
+  const rowsByNum={}; [...d.getElementsByTagNameNS(NS_MAIN,"row")].forEach(r=>rowsByNum[r.getAttribute("r")]=r);
+  R.rows.forEach(st=>{
+    const rowEl=rowsByNum[String(st.row)]; if(!rowEl) return;
+    const ref=R.textCol+st.row;
+    let c=[...rowEl.getElementsByTagNameNS(NS_MAIN,"c")].find(x=>x.getAttribute("r")===ref);
+    if(!c){
+      c=d.createElementNS(NS_MAIN,"c"); c.setAttribute("r",ref);
+      const after=[...rowEl.getElementsByTagNameNS(NS_MAIN,"c")].find(x=>colIdx(colOf(x.getAttribute("r")))>colIdx(R.textCol));
+      rowEl.insertBefore(c, after||null);
+    }
+    while(c.firstChild) c.removeChild(c.firstChild);
+    if(st.text.trim()){
+      c.setAttribute("t","inlineStr");
+      const is=d.createElementNS(NS_MAIN,"is"), t=d.createElementNS(NS_MAIN,"t");
+      t.setAttributeNS("http://www.w3.org/XML/1998/namespace","xml:space","preserve");
+      t.textContent=st.text.trim(); is.appendChild(t); c.appendChild(is);
+    } else c.removeAttribute("t");
+  });
+  let out=new XMLSerializer().serializeToString(d);
+  if(!out.startsWith("<?xml")) out='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'+out;
+  zip.file(R.sheetPath, out);
+  return await zip.generateAsync({type:"uint8array", compression:"DEFLATE"});
+}
+let dlPromise=null;
+function getDownloads(){
+  if(!dlPromise) dlPromise=(window.claude && typeof window.claude.use==="function") ? window.claude.use("downloads").catch(()=>null) : Promise.resolve(null);
+  return dlPromise;
+}
+async function saveFile(name, bytes){
+  const dl = await getDownloads();
+  if(dl){
+    try{ await dl.save({filename:name, data:new Blob([bytes])}); toast("엑셀을 내려받았어요"); return; }
+    catch(e){ const c=e&&e.code; if(c==="declined") return; if(c==="rate_limited"){ toast("잠시 뒤에 다시 눌러 주세요"); return; } if(c==="host_unavailable"){ toast("이 앱에서는 파일 저장이 안 돼요. 브라우저나 컴퓨터에서 열어 주세요"); return; } }
+  }
+  const url=URL.createObjectURL(new Blob([bytes],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
+  const a=document.createElement("a"); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),3000); toast("엑셀을 내려받았어요");
+}
+function outName(){ const base=(R.fileName||"행동특성및종합의견.xlsx").replace(/\.xlsx$/i,""); return `${base}_행발작성.xlsx`; }
+const rLabel = st => `${st.no?st.no+"번 ":""}${st.name}`;
+const doneCount = () => R ? R.rows.filter(x=>x.text.trim()).length : 0;
+function selectStudent(i){
+  if(!R || !R.rows[i]) return;
+  const keepLow = false;
+  S = Object.assign(blankState(S), {step:0, low:keepLow});
+  R.cur=i; saveRoster();
+  S.student.name = rLabel(R.rows[i]);
+  go(0); toast(`${rLabel(R.rows[i])} 학생 작성을 시작해요`);
+}
+function nextUnwritten(){
+  if(!R) return -1;
+  const n=R.rows.length, start=(R.cur??-1)+1;
+  for(let k=0;k<n;k++){ const i=(start+k)%n; if(!R.rows[i].text.trim()) return i; }
+  return -1;
+}
+function rosterBox(){
+  if(!R) return "";
+  const d=doneCount(), n=R.rows.length, pct=Math.round(d/n*100);
+  const opts = R.rows.map((st,i)=>`<option value="${i}" ${R.cur===i?"selected":""}>${esc(rLabel(st))}${st.text.trim()?" ✓":""}</option>`).join("");
+  return `<div class="roster-box">
+    <div class="sum-head"><span>${R.grade?esc(R.grade)+"학년 ":""}${R.ban?esc(R.ban)+"반 ":""}학급 명단</span><span class="st">작성 ${d}/${n}</span></div>
+    <div class="share-bar" style="--c:var(--accent)"><i style="width:${pct}%"></i></div>
+    <label for="roster-sel" class="block-desc">작성 중인 학생</label>
+    <select id="roster-sel"><option value="" ${R.cur==null?"selected":""}>학생을 골라 주세요</option>${opts}</select>
+    <button class="btn" type="button" data-go="6" style="width:100%;margin-top:8px">명단 보기 · 엑셀 내려받기</button>
+  </div>`;
+}
+function uploadBox(){
+  if(R){
+    const d=doneCount();
+    return `<div class="up-done"><div><b>${esc(R.fileName)}</b><div class="block-desc">${R.grade?esc(R.grade)+"학년 ":""}${R.ban?esc(R.ban)+"반 ":""}학생 ${R.rows.length}명 · 작성 ${d}명 · 이 브라우저에 저장돼 있어요</div></div>
+      <div class="res-actions" style="margin-top:0"><button class="btn" type="button" data-go="6">명단 보기</button>
+      <label class="btn ghost" for="neis-file">다른 파일 올리기</label>
+      <button class="btn ghost" type="button" id="roster-clear">명단 지우기</button></div></div>
+      <input type="file" id="neis-file" accept=".xlsx" hidden>`;
+  }
+  return `<label class="drop" for="neis-file" id="drop-zone"><b>나이스 행발 엑셀 올리기</b><span class="block-desc">파일을 끌어다 놓거나 눌러서 고르세요 (.xlsx)</span></label>
+    <input type="file" id="neis-file" accept=".xlsx" hidden>`;
+}
+async function handleNeisFile(file){
+  if(!file) return;
+  if(!/\.xlsx$/i.test(file.name)){ toast(".xlsx 파일만 올릴 수 있어요"); return; }
+  if(R && doneCount()>0 && !R._confirmReplace){ R._confirmReplace=true; toast("작성한 내용이 있는 명단이 있어요. 한 번 더 올리면 새 파일로 바뀌어요"); return; }
+  try{
+    const buf=await file.arrayBuffer();
+    R=await parseNeis(buf, file.name); saveRoster();
+    const y=window.scrollY; render(); window.scrollTo(0,y);
+    toast(`학생 ${R.rows.length}명을 불러왔어요`);
+  }catch(e){ toast(e.message||"엑셀을 읽지 못했어요"); }
+}
+function panelRoster(){
+  if(!R) return `<h2>학급 명단</h2><div class="empty">아직 올린 엑셀이 없어요. '시작 준비'에서 나이스 행발 엑셀을 올려 주세요.</div>
+    <div class="nav"><button class="btn ghost" type="button" data-go="5">← 시작 준비로</button><span></span></div>`;
+  const d=doneCount(), over=R.rows.filter(x=>neisBytes(x.text)>1500).length;
+  const rows=R.rows.map((st,i)=>{ const b=neisBytes(st.text), has=!!st.text.trim();
+    return `<div class="rrow ${R.cur===i?"cur":""}">
+      <div class="rtop"><span class="rno">${esc(st.no)}</span><b class="rname">${esc(st.name)}</b>
+        <span class="pill ${!has?"none":b>1500?"over":"ok"}" id="rpill-${i}">${has?`${b.toLocaleString()}B${st.ver?" · "+esc(st.ver):""}`:"작성 전"}</span>
+        <span class="ract"><button class="btn ${has?"ghost":""}" type="button" data-rwrite="${i}">${has?"다시 작성":"작성하기"}</button></span></div>
+      ${has?`<details class="rdet"><summary>내용 보기·고치기</summary><textarea data-redit="${i}" aria-label="${esc(st.name)} 행발">${esc(st.text)}</textarea>
+        <div class="res-actions"><button class="btn ghost" type="button" data-rclear="${i}">비우기</button></div></details>`:""}
+    </div>`; }).join("");
+  return `<h2>학급 명단 · 엑셀 내려받기</h2>
+  <p class="lead">${esc(R.fileName)} · 학생마다 고른 버전이 H열(행동특성 및 종합의견)에 들어가요. 원래 양식은 그대로 두고 그 칸만 채워서, 나이스에 바로 다시 올릴 수 있어요.</p>
+  <div class="roster-sum">
+    <div><b>${d}</b> / ${R.rows.length}명 작성</div>
+    ${over?`<div class="pill over">1500B 초과 ${over}명</div>`:""}
+    <button class="btn primary" type="button" id="neis-dl" ${d?"":"disabled"}>엑셀 한 번에 내려받기 (${d}명)</button>
+  </div>
+  ${over?`<p class="status err">1500바이트를 넘는 학생이 있어요. 나이스 업로드 전에 줄여 주세요.</p>`:""}
+  <div class="rlist">${rows}</div>
+  <div class="nav"><button class="btn ghost" type="button" data-go="${S.lastStep??0}">← 작성 화면으로</button><span></span></div>`;
+}
+
 /* ---------- stepper & summary ---------- */
 const exCount = t => t.trim() ? t.trim().split(/\n\s*\n/).filter(x=>x.trim()).length : 0;
 const OG = () => S.exMode==="own" ? S.exGood : "";
@@ -393,7 +583,7 @@ function stepSub(i){
   if(i===1){ const n=filled(S.rec); return n?`${n}/${RECORDS.length}개 입력`:(S.low?"선택 사항":STEP_META[1].s); }
   if(i===2 && S.obs.length){ return `관찰 ${S.obs.length}개 · 메모 ${filled(S.cls)}개`; }
   if(i===2){ const n=filled(S.cls); return n?`${n}/${CLASSACT.length}개 입력`:STEP_META[2].s; }
-  if(i===5){ if(S.exMode==='none') return '예시 없이 · 기본 어투'; if(S.exMode==='own'){ const a=exCount(S.exGood), b=exCount(S.exLow); return `잘한 ${a} · 활동 적은 ${b}`; } return STEP_META[5].s; }
+  if(i===5){ if(S.exMode==='none') return `${R?`엑셀 ${R.rows.length}명 · `:""}기본 어투`; if(S.exMode==='own'){ const a=exCount(S.exGood), b=exCount(S.exLow); return `${R?`엑셀 ${R.rows.length}명 · `:""}잘한 ${a} · 활동 적은 ${b}`; } return R?`엑셀 ${R.rows.length}명`:STEP_META[5].s; }
   return STEP_META[i].s;
 }
 const ORDER = () => S.low ? [5,0,3,4] : [5,0,1,2,3,4];
@@ -416,7 +606,7 @@ function renderSum(){
   else bal="세 영역이 고르게 선택됐어요.";
   const shares = areaShares();
   const chk = (ok,label)=>`<li class="${ok?'on':''}">${ok?"✓":"○"} ${label}</li>`;
-  $("sum").innerHTML = (S.low?`<div class="low-badge">활동이 적은 학생 모드 · 목표 ${S.target}B</div>`:"") + `<h3>역량 균형</h3>` + AREA_KEYS.map(k=>{
+  $("sum").innerHTML = rosterBox() + (S.low?`<div class="low-badge">활동이 적은 학생 모드 · 목표 ${S.target}B</div>`:"") + `<h3>역량 균형</h3>` + AREA_KEYS.map(k=>{
     const a=AREAS[k], sel=S.sel[k];
     return `<div class="sum-area" style="--c:${a.color};--soft:${a.soft}">
       <div class="sum-head"><span style="color:${a.color}">${a.label}</span><span class="st">비중 ${S.areaW[k]} · ${shares[k]}%</span></div>
@@ -579,8 +769,10 @@ function panelStep5(){
   AREA_KEYS.forEach(k=>{ if(!S.sel[k].length) missing.push(`${AREAS[k].label} 역량`); });
   if(S.low){ if(!S.obs.length && !filled(S.cls)) missing.push("관찰 체크"); } else if(!filled(S.rec) && !filled(S.cls)) missing.push("3학년 기록·학급 활동");
   const warn = missing.length ? `<p class="status err">${missing.join(", ")}이(가) 비어 있어요. 그대로 작성하면 내용이 일반적으로 써질 수 있어요.</p>` : "";
-  const res = S.results.length ? `<div class="results">${S.results.map((r,i)=>resultCard(r,i)).join("")}</div>`
-    : `<div class="empty">아직 작성한 결과가 없어요. 버튼을 누르면 입력한 내용을 정리해 3가지 버전을 한 번에 작성해요.</div>`;
+  const nxt = (R && R.cur!=null && R.rows[R.cur] && R.rows[R.cur].text.trim()) ? nextUnwritten() : -1;
+  const nextBar = (R && R.cur!=null && R.rows[R.cur] && R.rows[R.cur].text.trim()) ? `<div class="next-bar"><span>✓ ${esc(R.rows[R.cur].name)} 학생 저장 완료 · 학급 ${doneCount()}/${R.rows.length}명</span>
+    <div class="res-actions" style="margin-top:0">${nxt>=0?`<button class="btn primary" type="button" data-rwrite="${nxt}">다음 학생: ${esc(rLabel(R.rows[nxt]))} →</button>`:`<span class="block-desc">모든 학생을 작성했어요.</span>`}<button class="btn" type="button" data-go="6">명단 보기 · 엑셀 내려받기</button></div></div>` : "";
+  const res = (S.results.length ? `<div class="results">${S.results.map((r,i)=>resultCard(r,i)).join("")}</div>` + nextBar : "") || `<div class="empty">아직 작성한 결과가 없어요. 버튼을 누르면 입력한 내용을 정리해 3가지 버전을 한 번에 작성해요.</div>`;
   return `<h2>STEP ${stepNo(4)} · 행발 작성</h2>
   <p class="lead">${S.student.name? esc(S.student.name)+" 학생 · ":""}같은 내용을 진심의 정도만 다르게 해서 3가지 버전으로 써요. 결과는 바로 고쳐 쓸 수 있고, 바이트 수가 실시간으로 다시 계산돼요.</p>
   <div class="target-row"><b>목표 분량</b>
@@ -655,7 +847,11 @@ function panelStep0(){
     body = `<p class="low-note">기본 예시 ${BUILTIN_EX.length+BUILTIN_LOW.length}개의 어투로 써요.${saved?" 넣어 둔 내 예시는 지워지지 않고 그대로 저장돼 있어서, 언제든 '내 예시로 어투 맞추기'로 다시 바꿀 수 있어요.":""}</p>
     <details class="ex-peek"><summary>기본 예시 보기</summary><div class="ex-list" style="margin-top:8px">${BUILTIN_EX.map((x,i)=>exItem(`일반 예시 ${i+1}`,x)).join("")}${BUILTIN_LOW.map(x=>exItem("활동이 적은 학생 예시",x)).join("")}</div></details>`;
   }
-  return `<h2>STEP 1 · 내 행발 예시</h2>
+  return `<h2>STEP 1 · 시작 준비</h2>
+  <h3 class="sec">① 나이스 행발 엑셀 <span class="opt-tag">선택</span></h3>
+  <p class="lead">나이스에서 내려받은 행동특성 및 종합의견 엑셀을 올리면, 학생별로 고른 행발을 모아 같은 양식 그대로 한 번에 내려받을 수 있어요. 없으면 건너뛰어도 돼요.</p>
+  ${uploadBox()}
+  <h3 class="sec">② 내 행발 예시</h3>
   <p class="lead">예전에 써 둔 행발이 있으면 선생님의 어투(문장 끝맺음, 자주 쓰는 표현, 문장 길이)에 맞춰 쓸 수 있어요. 어떻게 시작할지 골라 주세요.</p>
   <div class="choices" role="group" aria-label="예시 사용 여부">
     ${choice("own","내 예시로 어투 맞추기","이전에 써 둔 행발을 붙여 넣어요")}
@@ -675,15 +871,17 @@ function resultCard(r,i){
     <textarea id="res-${i}" data-resedit="${i}" aria-label="버전 ${i+1} 행발">${esc(r.text)}</textarea>
     <div class="res-actions">
       <button class="btn" type="button" data-copy="${i}">복사</button>
+      ${(R && R.cur!=null && R.rows[R.cur]) ? (()=>{ const st=R.rows[R.cur]; const saved = st.text.trim() && st.text.trim()===r.text.trim();
+        return `<button class="btn ${saved?"saved":"primary"}" type="button" data-rsave="${i}">${saved?"✓ "+esc(st.name)+" 학생 행발로 저장됨":esc(st.name)+" 학생 행발로 저장"}</button>`; })() : ""}
       ${AI===false ? `<button class="btn ghost" type="button" data-regen-copy="${i}">이 버전 다시 쓰기 프롬프트 복사</button>${b>1500?`<button class="btn ghost" type="button" data-shorten-copy="${i}">줄이기 프롬프트 복사</button>`:""}`
         : `<button class="btn ghost" type="button" data-regen="${i}">이 버전만 다시 쓰기</button>${b>1500?`<button class="btn ghost" type="button" data-shorten="${i}">1500바이트로 줄이기</button>`:""}`}
     </div></div>`;
 }
 function render(){
   renderSteps(); renderSum();
-  $("panel").innerHTML = [panelStep1,panelStep2,panelStep3,panelStep4,panelStep5,panelStep0][S.step]();
+  $("panel").innerHTML = [panelStep1,panelStep2,panelStep3,panelStep4,panelStep5,panelStep0,panelRoster][S.step]();
 }
-function go(i){ if(!ORDER().includes(i)) i = i<3 ? 3 : i; S.step=i; render(); window.scrollTo({top:0,behavior:"smooth"}); }
+function go(i){ if(i!==6 && !ORDER().includes(i)) i = i<3 ? 3 : i; if(i===6 && S.step!==6) S.lastStep=S.step; S.step=i; render(); window.scrollTo({top:0,behavior:"smooth"}); }
 
 /* ---------- prompt ---------- */
 function block(list, bind){
@@ -869,6 +1067,16 @@ document.addEventListener("click", e=>{
   if(em){ S.exMode=em.dataset.exmode; persist(); if(S.exMode==="none"){ go(0); toast("기본 예시의 어투로 시작해요"); } else { const y=window.scrollY; render(); window.scrollTo(0,y); } return; }
   const pa=t.closest("[data-para]"); if(pa){ S.para=pa.dataset.para; const y=window.scrollY; render(); window.scrollTo(0,y); return; }
   const tg=t.closest("[data-target]"); if(tg){ S.target=+tg.dataset.target; const y=window.scrollY; render(); window.scrollTo(0,y); return; }
+  const rs=t.closest("[data-rsave]");
+  if(rs){ if(!R||R.cur==null) return; const i=+rs.dataset.rsave; const st=R.rows[R.cur]; st.text=S.results[i].text.trim(); st.ver=(S.versions[i]||{}).name||`버전 ${i+1}`; saveRoster();
+    const y=window.scrollY; render(); window.scrollTo(0,y); toast(`${st.name} 학생 행발로 저장했어요`); return; }
+  const rw=t.closest("[data-rwrite]"); if(rw){ selectStudent(+rw.dataset.rwrite); return; }
+  const rcl=t.closest("[data-rclear]"); if(rcl){ const st=R.rows[+rcl.dataset.rclear]; st.text=""; st.ver=""; saveRoster(); const y=window.scrollY; render(); window.scrollTo(0,y); return; }
+  if(t.id==="roster-clear"){
+    if(!R._confirmClear){ R._confirmClear=true; toast("한 번 더 누르면 명단과 저장한 행발이 모두 지워져요"); setTimeout(()=>{ if(R) R._confirmClear=false; },4000); return; }
+    R=null; saveRoster(); render(); toast("명단을 지웠어요"); return;
+  }
+  if(t.id==="neis-dl"){ (async()=>{ t.disabled=true; try{ await saveFile(outName(), await buildNeis()); }catch(err){ toast("엑셀을 만들지 못했어요: "+(err.message||"")); } t.disabled=false; })(); return; }
   if(t.id==="reset-student"){ S=Object.assign(blankState(S),{step:0}); render(); toast("새 학생으로 초기화했어요. 예시·직접 추가 항목은 유지돼요"); return; }
   if(t.id==="ver-reset"){ S.versions=DEFAULT_VERSIONS.map(v=>({...v})); persist(); render(); return; }
   if(t.id==="gen"){ generate(t); return; }
@@ -887,6 +1095,8 @@ document.addEventListener("click", e=>{
   const sh=t.closest("[data-shorten]"); if(sh){ shortenOne(+sh.dataset.shorten, sh); return; }
 });
 document.addEventListener("change", e=>{
+  if(e.target.id==="neis-file"){ handleNeisFile(e.target.files[0]); e.target.value=""; return; }
+  if(e.target.id==="roster-sel"){ const v=e.target.value; if(v==="") return; selectStudent(+v); return; }
   if(e.target.id==="low-mode"){
     S.low=e.target.checked;
     if(S.low && S.target===1500) S.target=1200;
@@ -901,6 +1111,11 @@ document.addEventListener("input", e=>{
   if(t.dataset.bind){ setPath(t.dataset.bind,t.value); if(["examples","exGood","exLow"].includes(t.dataset.bind)){ persist(); const c=t.closest(".block"); const cnt=c&&c.querySelector(".block-count b"); if(cnt) cnt.textContent=exCount(t.value); } renderSteps(); renderSum(); return; }
   if(t.dataset.vname!==undefined){ S.versions[+t.dataset.vname].name=t.value; persist(); return; }
   if(t.dataset.vdesc!==undefined){ S.versions[+t.dataset.vdesc].desc=t.value; persist(); return; }
+  if(t.dataset.redit!==undefined){
+    const i=+t.dataset.redit, st=R.rows[i]; st.text=t.value; saveRoster();
+    const b=neisBytes(t.value), pill=$("rpill-"+i); if(pill){ pill.textContent=`${b.toLocaleString()}B${st.ver?" · "+st.ver:""}`; pill.className="pill "+(b>1500?"over":"ok"); }
+    return;
+  }
   if(t.dataset.resedit!==undefined){
     const i=+t.dataset.resedit; S.results[i].text=t.value;
     const b=neisBytes(t.value), pill=$("pill-"+i);
@@ -950,6 +1165,10 @@ function fillSample(){
   S.results=[]; render(); toast("예시 학생으로 채웠어요. STEP을 넘기며 확인해 보세요");
 }
 render();
+document.addEventListener("dragover", e=>{ const z=e.target.closest && e.target.closest("#drop-zone"); if(z){ e.preventDefault(); z.classList.add("over"); } });
+document.addEventListener("dragleave", e=>{ const z=e.target.closest && e.target.closest("#drop-zone"); if(z) z.classList.remove("over"); });
+document.addEventListener("drop", e=>{ const z=e.target.closest && e.target.closest("#drop-zone"); if(z){ e.preventDefault(); z.classList.remove("over"); handleNeisFile(e.dataTransfer.files[0]); } });
+getDownloads();
 getSample().then(sm=>{ AI=!!sm; const y=window.scrollY; render(); window.scrollTo(0,y); });
 </script>
 </body>
