@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>행발 작성 도우미</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Gowun+Batang:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout: 상단 STEP 바 + 좌측 작업 패널 + 우측 균형 요약 */
+  --bg:#f3f5f4; --surface:#ffffff; --ink:#1d2a2b; --muted:#5f6d6e; --line:#d8dfdd;
+  --accent:#1f6f5c; --accent-ink:#ffffff; --accent-soft:#e1efea;
+  --acad:#2f5fa8; --acad-soft:#e6edf8;
+  --comm:#2c7a4b; --comm-soft:#e3f2e8;
+  --char:#a2621a; --char-soft:#f8eddd;
+  --ok:#2c7a4b; --warn:#b3261e; --warn-soft:#fbe6e4;
+  --font-body:"IBM Plex Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --font-display:"Gowun Batang","Nanum Myeongjo",serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#121817; --surface:#1a2221; --ink:#e3eae8; --muted:#9aa8a6; --line:#2e3a38;
+    --accent:#4fb596; --accent-ink:#0d1a16; --accent-soft:#1d332c;
+    --acad:#7ea6e6; --acad-soft:#1c2738;
+    --comm:#6cc892; --comm-soft:#1a2f22;
+    --char:#e0a35a; --char-soft:#33261a;
+    --ok:#6cc892; --warn:#f08b82; --warn-soft:#3a1f1d;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121817; --surface:#1a2221; --ink:#e3eae8; --muted:#9aa8a6; --line:#2e3a38;
+  --accent:#4fb596; --accent-ink:#0d1a16; --accent-soft:#1d332c;
+  --acad:#7ea6e6; --acad-soft:#1c2738;
+  --comm:#6cc892; --comm-soft:#1a2f22;
+  --char:#e0a35a; --char-soft:#33261a;
+  --ok:#6cc892; --warn:#f08b82; --warn-soft:#3a1f1d;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.6}
+button,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 16px 48px}
+header.top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+header.top h1{font-family:var(--font-display);font-size:26px;margin:0;letter-spacing:-.01em}
+header.top p{margin:2px 0 0;color:var(--muted);font-size:14px}
+.byte-rule{font-size:13px;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.byte-rule b{color:var(--ink)}
+
+/* stepper */
+.steps{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:16px;padding:0;list-style:none}
+.steps button{width:100%;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 10px;cursor:pointer;display:flex;flex-direction:column;gap:1px;min-height:58px}
+.steps .n{font-size:11px;font-weight:600;color:var(--muted);letter-spacing:.06em}
+.steps .t{font-size:14px;font-weight:600}
+.steps .s{font-size:12px;color:var(--muted)}
+.steps button[aria-current="step"]{border-color:var(--accent);background:var(--accent-soft)}
+.steps button[aria-current="step"] .n{color:var(--accent)}
+.steps button.done .n::after{content:" ✓";color:var(--ok)}
+
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px}
+.panel h2{margin:0 0 4px;font-size:20px;text-wrap:balance}
+.panel .lead{margin:0 0 18px;color:var(--muted);font-size:14px}
+.area-tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;margin-right:6px;vertical-align:2px}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+.field label{font-weight:600;font-size:14px}
+.field .hint{font-size:12.5px;color:var(--muted)}
+input[type=text],textarea{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:9px 11px}
+textarea{resize:vertical;min-height:90px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:14px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 12px;cursor:pointer;font-size:14px;transition:background .12s,border-color .12s}
+.chip:hover{border-color:var(--c)}
+.chip[aria-pressed="true"]{background:var(--c);border-color:var(--c);color:var(--surface);font-weight:600}
+.chip.custom{border-style:dashed}
+.chip .x{margin-left:6px;opacity:.75}
+.sel-count{font-size:13px;color:var(--muted);margin:-4px 0 10px}
+.sel-count b{color:var(--c)}
+.add-row{display:flex;gap:8px;margin-bottom:18px}
+.add-row input{flex:1}
+
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 14px;cursor:pointer;font-weight:600;font-size:14px}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:disabled{opacity:.55;cursor:wait}
+.btn.ghost{background:transparent}
+.nav{display:flex;justify-content:space-between;gap:8px;margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+
+.vers{display:grid;gap:10px}
+.ver{display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:start}
+.ver .k{width:28px;height:28px;border-radius:8px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-weight:700}
+
+/* summary */
+aside.sum{position:sticky;top:16px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px}
+aside.sum h3{margin:0 0 12px;font-size:15px}
+.sum-area{margin-bottom:14px}
+.sum-head{display:flex;justify-content:space-between;font-size:13px;font-weight:600;margin-bottom:5px}
+.sum-head .st{font-weight:500;color:var(--muted)}
+.sum-tags{display:flex;flex-wrap:wrap;gap:4px;min-height:22px}
+.sum-tags span{font-size:12px;padding:1px 7px;border-radius:999px;background:var(--soft);color:var(--c)}
+.sum-tags em{font-size:12px;color:var(--muted);font-style:normal}
+.note-flag{font-size:12px;margin-top:4px;color:var(--muted)}
+.note-flag.on{color:var(--ok)}
+.balance{font-size:13px;padding:8px 10px;border-radius:8px;background:var(--accent-soft);color:var(--ink)}
+.balance.bad{background:var(--warn-soft)}
+
+/* results */
+.results{display:grid;gap:14px}
+.res{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--bg)}
+.res-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.res-head h4{margin:0;font-size:15px}
+.pill{font-size:12.5px;font-weight:600;padding:2px 9px;border-radius:999px;font-variant-numeric:tabular-nums}
+.pill.ok{background:var(--comm-soft);color:var(--ok)}
+.pill.over{background:var(--warn-soft);color:var(--warn)}
+.res textarea{min-height:190px;background:var(--surface);line-height:1.75}
+.res-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.status{font-size:14px;color:var(--muted);margin:10px 0}
+.status.err{color:var(--warn)}
+.empty{border:1px dashed var(--line);border-radius:12px;padding:22px;text-align:center;color:var(--muted)}
+.prompt-box{margin-top:12px}
+.prompt-box textarea{min-height:160px;font-size:13px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:8px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.show{opacity:1}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){.spin{animation:none}.chip,.toast{transition:none}}
+@media (max-width:920px){
+  .layout{grid-template-columns:1fr}
+  aside.sum{position:static;order:-1}
+  .steps{grid-template-columns:repeat(3,1fr)}
+}
+@media (max-width:520px){
+  .steps{grid-template-columns:repeat(2,1fr)}
+  .row2{grid-template-columns:1fr}
+  .panel{padding:16px}
+}
+
+.steps{grid-template-columns:repeat(5,1fr)}
+.block{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px;background:var(--bg)}
+.block .chips .chip{background:var(--surface)}
+.block .chips .chip[aria-pressed="true"]{background:var(--c);color:var(--surface)}
+.block input[type=text],.block textarea{background:var(--surface)}
+.block-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;font-size:14px}
+.block-desc{color:var(--muted);font-size:13px}
+.block-count{margin-left:auto;font-size:13px;color:var(--muted)}
+.block-count b{color:var(--c)}
+.block .add-row{margin-bottom:0}
+.mode{font-size:11.5px;font-weight:700;letter-spacing:.04em;color:var(--accent);background:var(--accent-soft);padding:2px 8px;border-radius:6px}
+.checklist{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:13px;color:var(--muted)}
+.checklist li.on{color:var(--ok)}
+.vgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.vcard{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--bg);display:flex;flex-direction:column;gap:8px}
+.vtop{display:flex;align-items:center;gap:8px}
+.vtop input{font-weight:700;padding:6px 8px;background:var(--surface)}
+.vcard textarea{min-height:84px;font-size:13px;background:var(--surface)}
+.heart{color:#d0485e;letter-spacing:1px;white-space:nowrap}
+.opts{margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.opts summary{cursor:pointer;font-weight:600;font-size:14px}
+@media (max-width:920px){.steps{grid-template-columns:repeat(3,1fr)}.vgrid{grid-template-columns:1fr}}
+@media (max-width:520px){.steps{grid-template-columns:repeat(2,1fr)}}
+.lines-wrap{display:grid;gap:10px;margin-bottom:10px}
+.lines-group{display:grid;gap:5px}
+.lines-kw{font-size:12px;font-weight:700;color:var(--accent)}
+.lines{display:flex;flex-wrap:wrap;gap:6px}
+.line-opt{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 11px;cursor:pointer;font-size:13.5px;text-align:left}
+.line-opt:hover{border-color:var(--accent)}
+.line-opt[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);font-weight:600}
+.line-opt[aria-pressed="true"]::before{content:"✓ ";color:var(--accent)}
+.lines-ai{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.lines-empty{font-size:13px;color:var(--muted);margin:0 0 10px;padding:10px;border:1px dashed var(--line);border-radius:8px}
+.block-desc.err{color:var(--warn)}
+.area-w{margin-bottom:12px;padding:10px 12px;border-radius:10px;background:var(--surface);border:1px solid var(--line)}
+.wlist{display:grid;gap:6px;margin-bottom:12px;padding:10px;border-radius:10px;background:var(--surface);border:1px solid var(--line)}
+.wrow{display:grid;grid-template-columns:minmax(0,1fr) auto 44px;align-items:center;gap:10px}
+.wname{font-size:14px;font-weight:600;color:var(--c)}
+.scale{display:flex;gap:3px}
+.scale button{width:32px;height:30px;border:1px solid var(--line);background:var(--bg);border-radius:6px;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+.scale button.fill{background:var(--soft-c,var(--accent-soft));border-color:var(--c);color:var(--c)}
+.scale button[aria-checked="true"]{background:var(--c);color:var(--surface)}
+.wlabel{font-size:12.5px;color:var(--muted)}
+.w-empty{font-size:13px;color:var(--muted);margin:0 0 10px}
+.share-bar{height:4px;border-radius:2px;background:var(--line);margin-bottom:6px;overflow:hidden}
+.share-bar i{display:block;height:100%;background:var(--c)}
+.sum-tags span b{font-weight:700}
+@media (max-width:520px){.wrow{grid-template-columns:1fr auto}.wlabel{display:none}.scale button{width:30px}}
+.low-toggle{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px;cursor:pointer;background:var(--surface)}
+.low-toggle.on{border-color:var(--accent);background:var(--accent-soft)}
+.low-toggle input{position:absolute;opacity:0;width:1px;height:1px}
+.low-toggle .sw{flex:none;width:38px;height:22px;border-radius:11px;background:var(--line);position:relative;margin-top:2px;transition:background .15s}
+.low-toggle .sw::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--surface);transition:left .15s}
+.low-toggle.on .sw{background:var(--accent)}
+.low-toggle.on .sw::after{left:19px}
+.low-toggle input:focus-visible + .sw{outline:2px solid var(--accent);outline-offset:2px}
+.low-note{font-size:13.5px;background:var(--accent-soft);border-radius:8px;padding:9px 12px;margin:0 0 14px}
+.low-badge{font-size:12.5px;font-weight:700;color:var(--accent);background:var(--accent-soft);border-radius:8px;padding:6px 10px;margin-bottom:12px}
+.target-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;font-size:14px}
+.seg{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{border:0;border-right:1px solid var(--line);background:var(--surface);padding:6px 12px;cursor:pointer;font-weight:600;font-size:13.5px;display:flex;flex-direction:column;align-items:center;line-height:1.3}
+.seg button:last-child{border-right:0}
+.seg button small{font-weight:400;font-size:11.5px;color:var(--muted)}
+.seg button[aria-checked="true"]{background:var(--accent);color:var(--accent-ink)}
+.seg button[aria-checked="true"] small{color:var(--accent-ink);opacity:.85}
+@media (prefers-reduced-motion: reduce){.low-toggle .sw,.low-toggle .sw::after{transition:none}}
+.ex-list{display:grid;gap:8px}
+.ex-item{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--surface)}
+.ex-head{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px;color:var(--muted)}
+.ex-head b{color:var(--ink)}
+.ex-item p{margin:0;font-size:13.5px;line-height:1.7}
+.manual{display:grid;gap:10px;margin-top:14px;border:1px solid var(--accent);border-radius:12px;padding:14px;background:var(--accent-soft)}
+.mstep{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;background:var(--surface);border-radius:10px;padding:10px 12px}
+.mstep .k{flex:none;width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:700;font-size:13px}
+.mstep > div{flex:1;min-width:200px}
+.mstep a{color:var(--accent);font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>행발 작성 도우미</h1>
+      <p>고3 행동특성 및 종합의견 · 4단계 입력 후 진심의 정도에 따라 3가지 버전으로 작성</p>
+    </div>
+    <div class="byte-rule">나이스 기준 <b>1500바이트</b> 이내 · 한글 3B, 공백·숫자·영문·부호 1B, 줄바꿈 2B</div>
+  </header>
+
+  <ol class="steps" id="steps"></ol>
+
+  <div class="layout">
+    <main class="panel" id="panel"></main>
+    <aside class="sum" id="sum" aria-label="입력 현황"></aside>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const AREAS = {
+  acad:{label:"학업", color:"var(--acad)", soft:"var(--acad-soft)",
+    desc:"수업과 학습 과정에서 드러난 태도, 사고력, 3년간의 성장",
+    items:["학업 의지","자기주도 학습","지적 호기심","탐구력","문제해결력","논리적 사고","비판적 사고","창의적 사고","분석력","융합적 사고","정보 수집·활용 능력","자료 해석력","개념 이해력","수업 집중력","질문하는 태도","과제 수행의 성실성","학업 성장(성취 향상)","메타인지(자기 점검)","학습 계획 수립·실천","학업 지속력(끈기)","글쓰기 표현력","발표력","독서 습관","실험·실습 역량","심화 학습 태도"]},
+  comm:{label:"공동체", color:"var(--comm)", soft:"var(--comm-soft)",
+    desc:"친구, 학급, 학교 공동체와의 관계에서 보인 모습",
+    items:["협업 능력","의사소통 능력","경청","리더십","팔로워십","갈등 중재","합의 도출","배려","나눔","봉사 정신","공동체 의식","규칙 준수","역할 수행력","학급 기여","솔선수범","또래 멘토링(학습 도움)","다양성 존중","친화력","신뢰 형성","긍정적 분위기 조성","민주적 의사결정","공정성","시민 의식","행사 기획·운영 능력","타인 격려·지지"]},
+  char:{label:"인성", color:"var(--char)", soft:"var(--char-soft)",
+    desc:"학생 개인의 품성, 생활 태도, 성장 과정",
+    items:["성실성","책임감","정직성","예의","자기관리","시간 관리","기본생활습관","인내심","회복탄력성","긍정적 태도","자신감","겸손","감사하는 마음","공감 능력","정서적 안정","절제력","도전 정신","자기성찰","꼼꼼함","주도성","적응력","언행일치","진정성","용기","개방성(다른 관점 수용)"]}
+};
+const AREA_KEYS = ["acad","comm","char"];
+
+const RECORDS = [
+  {k:"officer", label:"학급 임원", ph:"예) 1학기 부반장. 학급 회의 진행, 체육대회 반 티 의견 조율"},
+  {k:"auto", label:"자율활동", ph:"자율활동 특기사항에 작성해 둔 내용을 붙여 넣어 주세요."},
+  {k:"career", label:"진로활동", ph:"진로활동 특기사항에 작성해 둔 내용을 붙여 넣어 주세요."},
+  {k:"volunteer", label:"봉사활동", ph:"예) 교내 환경 정화 활동, 지역 아동센터 학습 멘토링"},
+  {k:"club", label:"동아리활동", ph:"동아리활동 특기사항에 작성해 둔 내용을 붙여 넣어 주세요."}
+];
+const CLASSACT = [
+  {k:"role", label:"1인 1역", ph:"예) 환경부장. 1년간 분리수거와 교실 정리를 맡아 하루도 빠짐없이 함"},
+  {k:"events", label:"학급 내 활동·행사", ph:"예) 학급 롤링페이퍼 기획, 수능 응원 메시지 꾸미기, 학급 독서 릴레이 참여"},
+  {k:"daily", label:"일상에서 관찰한 모습", ph:"예) 쉬는 시간마다 친구들에게 생명과학 개념을 설명해 줌. 전학 온 친구에게 먼저 말을 걸고 급식을 함께 먹음"},
+  {k:"attend", label:"출결·생활 태도", ph:"예) 3년 개근. 수능 이후에도 흐트러짐 없이 등교함"}
+];
+const TYPE_KW = ["묵묵한 노력형","믿음직한 리더","따뜻한 조력자","꾸준한 성장형","깊이 있는 탐구형","학급의 분위기 메이커","배려가 깊은","책임감이 강한","자기주도적인","긍정 에너지가 넘치는","정직하고 바른","잠재력이 큰"];
+const HOPE_KW = ["대학에서 더 크게 성장할 것","어느 공동체에서든 꼭 필요한 사람","희망 진로 분야에서 제 몫을 해낼 것","주변을 밝히는 사람으로 자랄 것","스스로 길을 개척해 나갈 것"];
+
+const LINE_MAP = {
+  "묵묵한 노력형":["말보다 행동으로 신뢰를 쌓아 온 학생","눈에 띄지 않는 자리에서도 묵묵히 제 몫을 해내는 학생","꾸준함이 가장 큰 힘인 학생"],
+  "믿음직한 리더":["친구들이 어려울 때 가장 먼저 찾는 믿음직한 학생","앞장서되 함께 가는 법을 아는 학생","맡은 일을 책임지고 이끌어 학급을 하나로 모은 학생"],
+  "따뜻한 조력자":["친구의 어려움을 먼저 알아보고 손을 내미는 학생","도움이 필요한 곳에 늘 조용히 함께하는 학생","다른 사람의 성장을 함께 기뻐할 줄 아는 학생"],
+  "꾸준한 성장형":["어제보다 나은 오늘을 위해 한 걸음씩 나아가는 학생","3년 동안 가장 크게 성장한 모습을 보여 준 학생","부족함을 인정하고 스스로 채워 가는 힘이 있는 학생"],
+  "깊이 있는 탐구형":["궁금한 것을 끝까지 파고드는 힘이 있는 학생","질문에서 시작해 스스로 답을 찾아가는 학생","배운 것에 머물지 않고 한 걸음 더 들어가는 학생"],
+  "학급의 분위기 메이커":["특유의 밝음으로 교실에 활기를 불어넣는 학생","힘든 수험 생활 속에서도 친구들을 웃게 한 학생","함께 있는 것만으로 학급 분위기가 밝아지는 학생"],
+  "배려가 깊은":["다른 사람의 입장에서 먼저 생각할 줄 아는 학생","작은 친절을 자연스럽게 실천하는 학생","상대를 존중하는 말과 행동이 몸에 밴 학생"],
+  "책임감이 강한":["맡은 일은 끝까지 해내는 책임감 있는 학생","무엇이든 믿고 맡길 수 있는 학생","작은 역할도 소홀히 하지 않는 학생"],
+  "자기주도적인":["스스로 목표를 세우고 꾸준히 실천해 나가는 학생","누가 시키지 않아도 해야 할 일을 찾아 하는 학생","자신의 길을 스스로 설계해 가는 학생"],
+  "긍정 에너지가 넘치는":["어려운 상황에서도 웃음을 잃지 않는 학생","실패를 배움으로 바꿀 줄 아는 긍정적인 학생","주변에 좋은 기운을 전하는 학생"],
+  "정직하고 바른":["언행이 바르고 정직하여 두루 신뢰받는 학생","보는 사람이 없어도 바르게 행동하는 학생","원칙을 지키면서도 따뜻함을 잃지 않는 학생"],
+  "잠재력이 큰":["앞으로가 더 기대되는 학생","자신의 가능성을 하나씩 증명해 나가고 있는 학생","더 넓은 무대에서 크게 성장할 학생"]
+};
+const OBS = [
+  {g:"출결·생활", items:["3년 개근(지각·결석 없음)","등교 시간을 잘 지킴","수능 이후에도 생활 태도가 흐트러지지 않음","학교 규칙을 잘 지킴","자기 자리를 늘 깔끔하게 정돈함"]},
+  {g:"수업 태도", items:["수업 시간에 조용히 집중함","필기를 꼼꼼히 함","과제를 빠짐없이 제출함","모르는 것을 혼자 끝까지 해결하려 함","수행평가를 성실히 준비함"]},
+  {g:"관계", items:["친구들과 갈등 없이 원만하게 지냄","친구의 부탁을 기꺼이 들어줌","모둠 활동에서 맡은 몫을 해냄","친구 이야기를 잘 들어 줌","교사에게 예의 바르게 인사함"]},
+  {g:"역할·청소", items:["청소 구역을 책임감 있게 맡음","1인 1역을 빠짐없이 수행함","눈에 띄지 않는 일을 묵묵히 함","학급 물품을 아껴 씀"]},
+  {g:"성격", items:["차분하고 신중함","온화하고 다정함","정서적으로 안정됨","말수는 적지만 진중함","자기만의 속도로 꾸준함"]}
+];
+const OBS_ALL = OBS.flatMap(o=>o.items);
+const BUILTIN_EX = ["항상 밝은 미소와 긍정적인 태도로 주어진 과제나 역할을 끝까지 완수하기 위해 노력하는 모습이 매우 인상적인 학생임. 1년 동안 급식 도우미로 활약하며 자신이 맡은 역할에 대한 책임감과 성실함이 돋보임. 특히, 결석한 친구가 있을 경우 그 학생의 빈자리까지 채워주는 세심한 배려심과 협력적인 태도로 신뢰를 얻음. 학급과 학교 내에서 좋은 본보기가 되는 태도로 학문적, 인성적 측면에서 모두 높은 평가를 받을 만한 학생임.\n봉사 활동을 단순히 의무로 끝내는 것이 아니라, 자신의 관심 분야와 연계하여 발전시키는 능력을 갖춤. 특히, 식품 생명 과학에 대한 관심을 바탕으로 급식 잔반량을 분석하고, 학생들의 선호도와 잔반량 사이의 상관관계를 연구하는 학급 프로젝트를 진행함. 단순한 봉사 활동을 넘어 학문적으로 탐구하는 태도는 이 학생의 지적 호기심과 탐구 능력을 잘 나타냄.\n교우 관계가 원만하고 친구들을 잘 챙기며 도움을 필요로 하는 친구들에게 먼저 다가가 손을 내미는 모습은 학급에서 없어서는 안 될 중요한 학생임을 느끼게 함. 특히, 외부 활동 시에는 누구보다 먼저 장소에 도착하여 준비하는 리더십을 발휘하며, 친구들이 제자리에 잘 모일 수 있도록 이끌어주는 모습이 매우 인상적임.", "논리적 사고력과 문제해결 역량이 뛰어난 학생으로 특히 컴퓨터 및 정보 분야에서의 탁월한 성취를 보여줌. 학급에서 1인 1역할로 소셜 네트워크 서비스를 활용한 학급 일정 안내를 맡아 꾸준히 봉사함. 이후 이를 전교생을 대상으로 확장하여 '정보 안내 챗봇 제작'을 주제로 프로젝트 봉사활동을 기획하여 1, 2학년 후배들을 위한 선택과목 및 입시 정보를 안내하는 소셜 네트워크 서비스를 활용한 챗봇을 제작함. 이후 자신이 제작한 챗봇을 전교생에게 보급하고 이를 상용화하였으며, 이 내용을 교육과정 설명회장에서 직접 전교생 앞에서 시연하며 활용법을 자세히 설명함. 특히 담당 선생님과 지속적으로 상의하고, 시행착오를 거치며 실용적으로 사용될 수 있도록 개선해 나가는 끈기 있는 모습이 인상적임.\n냉철하고 논리적인 겉모습과는 달리, 학급의 모든 친구들에게 스스럼없이 다가가 말을 걸고 함께 다양한 활동을 할 줄 아는 사교성 또한 돋보임. 학급 내에서는 언제나 친구들에게 친근하게 다가가며, 사람들과의 소통을 적극적으로 즐기는 모습이 인상적임. 친구들이 어려움에 처했을 때에는 누구보다 먼저 도움을 주며, 학급 내에서 중요한 역할을 맡고 있음."];
+const BUILTIN_LOW = ["자신이 하고자 하는 일에 대해 자신만의 분명한 계획을 세우고 이를 해내기 위해 노력하는 학생임. 특히 자신이 목표로 하는 대학 및 학과에 입학하기 위해 스스로 해야 할 일의 중요도를 판단하여 선택 후 집중하는 모습을 보여줌. 매일 곧은 자세로 흐트러짐 없이 학습하여 성적의 향상 곡선을 그림. 꼼꼼한 성격을 지녀 교사가 제공한 안내 사항들을 놓치지 않는 모습이 인상적임. 친구들과 협력해야 하는 상황에서도 맡은 역할을 완수하기 위해 노력함. 평소 시간을 효율적으로 관리하고 자기 주도적인 학습 태도를 유지하여 과제를 성실히 수행함. 이러한 태도는 앞으로의 진로에 긍정적인 영향을 미칠 것으로 기대됨."];
+const DEFAULT_VERSIONS = [
+  {name:"담백한 기록형", heart:1, desc:"관찰한 사실 중심. 평가 표현은 절제하고 객관적인 어조로 서술"},
+  {name:"따뜻한 신뢰형", heart:2, desc:"관찰한 사실에 담임의 긍정적인 평가를 적당히 더해 온기 있게 서술"},
+  {name:"진심 가득형", heart:3, desc:"담임의 애정과 깊은 신뢰가 드러나는 강한 추천 어조. 같은 칭찬을 반복하거나 과장하지 않음"}
+];
+const STEP_META = [
+  {t:"역량 선택", s:"학업·공동체·인성"},
+  {t:"3학년 기록", s:"임원·창체·봉사"},
+  {t:"학급 활동", s:"1인1역·관찰"},
+  {t:"담임 총평", s:"여러 방식으로"},
+  {t:"행발 작성", s:"3가지 버전"}
+];
+
+function blankState(keep){
+  return {
+    step:0,
+    student:{name:"", career:""},
+    sel:{acad:[],comm:[],char:[]},
+    areaW:{acad:3,comm:3,char:3},
+    low:false, target:1500, para:"split", obs:[], teacherNote:"",
+    rec:Object.fromEntries(RECORDS.map(r=>[r.k,""])),
+    cls:Object.fromEntries(CLASSACT.map(r=>[r.k,""])),
+    rev:{types:[], line:"", scene:"", hopes:[], free:"", ai:[]},
+    custom: keep ? keep.custom : {acad:[],comm:[],char:[],types:[],hopes:[],obs:[]},
+    examples: keep ? keep.examples : "",
+    versions: keep ? keep.versions : DEFAULT_VERSIONS.map(v=>({...v})),
+    results:[]
+  };
+}
+let S = blankState();
+const LS_KEY = "haengbal-helper-v2";
+try{
+  const saved = JSON.parse(localStorage.getItem(LS_KEY) || "null");
+  if(saved){
+    S.custom = Object.assign(S.custom, saved.custom||{});
+    S.examples = saved.examples||"";
+    if(Array.isArray(saved.versions)&&saved.versions.length===3) S.versions = saved.versions;
+  }
+}catch(e){}
+function persist(){ try{ localStorage.setItem(LS_KEY, JSON.stringify({custom:S.custom, examples:S.examples, versions:S.versions})); }catch(e){} }
+
+function neisBytes(str){
+  let b=0;
+  for(const ch of str){ if(ch==="\r") continue; if(ch==="\n"){b+=2;continue;} b += ch.codePointAt(0)<128 ? 1 : 3; }
+  return b;
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const $ = id => document.getElementById(id);
+const hearts = n => "♥".repeat(n) + "♡".repeat(3-n);
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove("show"),1700); }
+async function copyText(txt){
+  try{ await navigator.clipboard.writeText(txt); toast("복사했어요"); }
+  catch(e){ toast("복사가 막혀 있어요. 텍스트를 직접 선택해 복사해 주세요"); }
+}
+const W_LABEL = ["","가볍게","짧게","보통","강조","핵심"];
+function areaShares(){
+  const tot = AREA_KEYS.map(k=>S.areaW[k]);
+  const sum = tot.reduce((a,b)=>a+b,0);
+  const pct = tot.map(t=> sum ? Math.round(t/sum*100) : 0);
+  return Object.fromEntries(AREA_KEYS.map((k,i)=>[k,pct[i]]));
+}
+const filled = obj => Object.values(obj).filter(v=>String(v).trim()).length;
+
+/* ---------- stepper & summary ---------- */
+function stepDone(i){
+  if(i===0) return AREA_KEYS.every(k=>S.sel[k].length);
+  if(i===1) return filled(S.rec)>0 || S.low;
+  if(i===2) return filled(S.cls)>0 || S.obs.length>0;
+  if(i===3) return !!(S.rev.types.length||S.rev.line.trim()||S.rev.scene.trim()||S.rev.hopes.length||S.rev.free.trim());
+  if(i===4) return S.results.length>0;
+}
+function stepSub(i){
+  if(i===0){ const n=AREA_KEYS.reduce((a,k)=>a+S.sel[k].length,0); return n?`${n}개 선택`:STEP_META[0].s; }
+  if(i===1){ const n=filled(S.rec); return n?`${n}/${RECORDS.length}개 입력`:(S.low?"선택 사항":STEP_META[1].s); }
+  if(i===2 && S.obs.length){ return `관찰 ${S.obs.length}개 · 메모 ${filled(S.cls)}개`; }
+  if(i===2){ const n=filled(S.cls); return n?`${n}/${CLASSACT.length}개 입력`:STEP_META[2].s; }
+  return STEP_META[i].s;
+}
+function renderSteps(){
+  $("steps").innerHTML = STEP_META.map((m,i)=>`<li><button type="button" data-step="${i}" class="${stepDone(i)?'done':''}" ${S.step===i?'aria-current="step"':''}>
+    <span class="n">STEP ${i+1}</span><span class="t">${m.t}</span><span class="s">${stepSub(i)}</span></button></li>`).join("");
+}
+function renderSum(){
+  const counts = AREA_KEYS.map(k=>S.sel[k].length);
+  const empty = AREA_KEYS.filter(k=>!S.sel[k].length).map(k=>AREAS[k].label);
+  const many = AREA_KEYS.filter(k=>S.sel[k].length>4).map(k=>AREAS[k].label);
+  let bal, bad=false;
+  if(empty.length){ bal=`${empty.join(", ")} 역량을 아직 고르지 않았어요.`; bad=true; }
+  else if(many.length){ bal=`${many.join(", ")} 역량이 많아요. 영역당 1~3개가 나열식을 피하기 좋아요.`; bad=true; }
+  else if(Math.max(...counts)-Math.min(...counts)>2){ bal="영역별 개수 차이가 커요. 비중을 맞추면 고르게 써져요."; bad=true; }
+  else bal="세 영역이 고르게 선택됐어요.";
+  const shares = areaShares();
+  const chk = (ok,label)=>`<li class="${ok?'on':''}">${ok?"✓":"○"} ${label}</li>`;
+  $("sum").innerHTML = (S.low?`<div class="low-badge">활동이 적은 학생 모드 · 목표 ${S.target}B</div>`:"") + `<h3>역량 균형</h3>` + AREA_KEYS.map(k=>{
+    const a=AREAS[k], sel=S.sel[k];
+    return `<div class="sum-area" style="--c:${a.color};--soft:${a.soft}">
+      <div class="sum-head"><span style="color:${a.color}">${a.label}</span><span class="st">비중 ${S.areaW[k]} · ${shares[k]}%</span></div>
+      <div class="share-bar"><i style="width:${shares[k]}%"></i></div>
+      <div class="sum-tags">${sel.length? sel.map(x=>`<span>${esc(x)}</span>`).join("") : "<em>선택 없음</em>"}</div></div>`;
+  }).join("") + `<div class="balance ${bad?'bad':''}">${bal}</div>
+  <h3 style="margin-top:18px">입력 현황</h3>
+  <ul class="checklist">
+    ${chk(filled(S.rec)>0, `3학년 기록 ${filled(S.rec)}/${RECORDS.length}`)}
+    ${chk(filled(S.cls)>0 || S.obs.length>0, `학급 활동 ${filled(S.cls)}/${CLASSACT.length}${S.low?` · 관찰 ${S.obs.length}개`:""}`)}
+    ${chk(stepDone(3), "담임 총평")}
+    ${chk(true, `문체 예시 기본 ${BUILTIN_EX.length+BUILTIN_LOW.length}개${S.examples.trim()?" + 추가":""}`)}
+  </ul>`;
+}
+
+/* ---------- panels ---------- */
+function navHTML(){
+  const prev = S.step>0 ? `<button class="btn ghost" type="button" data-go="${S.step-1}">← 이전</button>` : `<span></span>`;
+  const next = S.step<4 ? `<button class="btn primary" type="button" data-go="${S.step+1}">다음: ${STEP_META[S.step+1].t} →</button>` : `<span></span>`;
+  return `<div class="nav">${prev}${next}</div>`;
+}
+function chipHTML(group, v, on, custom){
+  return `<button type="button" class="chip ${custom?'custom':''}" data-chip="${group}" data-v="${esc(v)}" aria-pressed="${on}">${esc(v)}${custom?`<span class="x" data-del="${group}" data-v="${esc(v)}" aria-label="${esc(v)} 삭제">×</span>`:""}</button>`;
+}
+function addRowHTML(group, ph){
+  return `<div class="add-row"><input type="text" id="add-${group}" placeholder="${esc(ph)}" maxlength="40" aria-label="직접 입력"><button class="btn" type="button" data-add="${group}">추가</button></div>`;
+}
+function panelStep1(){
+  const blocks = AREA_KEYS.map(k=>{
+    const a=AREAS[k];
+    const chips = a.items.map(x=>chipHTML(k,x,S.sel[k].includes(x),false))
+      .concat(S.custom[k].map(x=>chipHTML(k,x,S.sel[k].includes(x),true))).join("");
+    return `<section class="block" style="--c:${a.color};--soft-c:${a.soft}">
+      <div class="block-head"><span class="area-tag" style="background:${a.soft};color:${a.color}">${a.label}</span>
+        <span class="block-desc">${a.desc}</span><span class="block-count">선택 <b>${S.sel[k].length}</b></span></div>
+      ${weightHTML(k)}
+      <div class="chips">${chips}</div>
+      ${addRowHTML(k, `목록에 없는 ${a.label} 역량 직접 입력`)}
+    </section>`;
+  }).join("");
+  return `<h2>STEP 1 · 역량 선택</h2>
+  <p class="lead">영역마다 이 학생에게 가장 잘 맞는 역량을 1~3개 고르세요. 각 영역 위의 1~5 척도로 학업·공동체·인성 중 어느 역량을 더 강조할지 정할 수 있어요(기본 3, 모두 같으면 고르게 써요).</p>
+  <div class="row2">
+    <div class="field"><label for="f-name">학생 구분 (행발에는 안 들어가요)</label><input type="text" id="f-name" data-bind="student.name" value="${esc(S.student.name)}" placeholder="예) 3-5 김OO"></div>
+    <div class="field"><label for="f-career">희망 진로·계열</label><input type="text" id="f-career" data-bind="student.career" value="${esc(S.student.career)}" placeholder="예) 간호, 생명공학, 교육"></div>
+  </div>
+  <label class="low-toggle ${S.low?'on':''}" for="low-mode">
+    <input type="checkbox" id="low-mode" ${S.low?'checked':''}>
+    <span class="sw" aria-hidden="true"></span>
+    <span><b>활동이 적은 학생 모드</b><br><span class="block-desc">눈에 띄는 활동이 없어도 일상 관찰(출결·수업 태도·관계·역할·성격)을 중심으로, 없는 내용을 지어내지 않고 담백하게 써요. STEP 2는 비워도 되고, STEP 3에 관찰 체크리스트가 생기며, 분량은 약 1100바이트로 줄어요.</span></span>
+  </label>
+  ${blocks}
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="btn" type="button" id="fill-sample">예시 학생으로 채워 보기</button>
+    <button class="btn" type="button" id="fill-sample-low">활동 적은 예시 학생</button>
+    <button class="btn ghost" type="button" id="reset-student">새 학생 시작 (입력 초기화)</button>
+  </div>` + navHTML();
+}
+function weightHTML(k){
+  const w=S.areaW[k], a=AREAS[k];
+  return `<div class="wrow area-w"><span class="wname">${a.label} 역량 비중</span>
+    <div class="scale" role="radiogroup" aria-label="${a.label} 역량 비중">${[1,2,3,4,5].map(n=>`<button type="button" role="radio" aria-checked="${n===w}" class="${n<=w?'fill':''}" data-w="${k}" data-n="${n}" title="${n} · ${W_LABEL[n]}">${n}</button>`).join("")}</div>
+    <span class="wlabel">${W_LABEL[w]}</span></div>`;
+}
+function textFields(list, bind){
+  return list.map(r=>`<div class="field"><label for="f-${bind}-${r.k}">${r.label}</label>
+    <textarea id="f-${bind}-${r.k}" data-bind="${bind}.${r.k}" placeholder="${esc(r.ph)}">${esc(S[bind][r.k])}</textarea></div>`).join("");
+}
+function panelStep2(){
+  return `<h2>STEP 2 · 3학년 기록</h2>
+  <p class="lead">미리 작성해 둔 3학년 기록을 붙여 넣으세요. 해당 없는 칸은 비워 두면 돼요. 행발에는 활동 내용을 그대로 옮기지 않고, 그 활동에서 드러난 성향과 태도로 다시 정리해 써요.</p>
+  ${S.low?`<p class="low-note">활동이 적은 학생 모드예요. 적을 기록이 없으면 이 단계는 비워 두고 넘어가도 돼요. 짧은 기록이라도 있으면 적어 주세요.</p>`:""}
+  ${textFields(RECORDS,"rec")}` + navHTML();
+}
+function panelStep3(){
+  return `<h2>STEP 3 · 학급 활동</h2>
+  <p class="lead">담임만 볼 수 있는 모습이 행발을 차별화해요. 메모처럼 짧게 써도 괜찮아요.</p>
+  ${S.low ? obsHTML() : ""}
+  ${textFields(CLASSACT,"cls")}
+  ${S.low ? `<div class="field"><label for="f-tnote">교과 선생님·친구에게 들은 한마디</label>
+    <span class="hint">담임이 못 본 모습이 나오는 경우가 많아요. 예) 수학 선생님: 질문은 없지만 오답을 끝까지 고쳐 옴</span>
+    <textarea id="f-tnote" data-bind="teacherNote" placeholder="들은 내용을 짧게 적어 주세요.">${esc(S.teacherNote)}</textarea></div>` : ""}` + navHTML();
+}
+function obsHTML(){
+  const groups = OBS.map(o=>`<div class="lines-group"><span class="lines-kw">${o.g}</span><div class="chips" style="margin-bottom:4px">${o.items.map(x=>chipHTML("obs",x,S.obs.includes(x),false)).join("")}</div></div>`).join("");
+  const custom = S.custom.obs.length ? `<div class="lines-group"><span class="lines-kw">직접 추가</span><div class="chips" style="margin-bottom:4px">${S.custom.obs.map(x=>chipHTML("obs",x,S.obs.includes(x),true)).join("")}</div></div>` : "";
+  return `<section class="block" style="--c:var(--accent)">
+    <div class="block-head"><span class="mode">관찰 체크</span><b>일상에서 본 모습 고르기</b><span class="block-count">선택 <b>${S.obs.length}</b></span></div>
+    <div class="lines-wrap">${groups}${custom}</div>
+    ${addRowHTML("obs","목록에 없는 모습 직접 입력")}
+  </section>`;
+}
+function panelStep4(){
+  const typeChips = TYPE_KW.map(x=>chipHTML("types",x,S.rev.types.includes(x),false)).concat(S.custom.types.map(x=>chipHTML("types",x,S.rev.types.includes(x),true))).join("");
+  const hopeChips = HOPE_KW.map(x=>chipHTML("hopes",x,S.rev.hopes.includes(x),false)).concat(S.custom.hopes.map(x=>chipHTML("hopes",x,S.rev.hopes.includes(x),true))).join("");
+  return `<h2>STEP 4 · 담임 총평</h2>
+  <p class="lead">편한 방식으로 하나만 채워도 되고, 여러 개를 함께 써도 돼요. 총평은 행발의 마무리와 전체 어조를 정하는 데 쓰여요.</p>
+  <section class="block" style="--c:var(--accent)">
+    <div class="block-head"><span class="mode">방식 1</span><b>키워드로 고르기</b><span class="block-desc">이 학생을 한마디로 표현하면?</span></div>
+    <div class="chips">${typeChips}</div>
+    ${addRowHTML("types","직접 입력 (예: 조용한 버팀목)")}
+  </section>
+  <section class="block">
+    <div class="block-head"><span class="mode">방식 2</span><b>한 문장으로 요약</b><span class="block-desc">예시를 누르면 아래 칸에 채워지고, 고쳐 쓸 수 있어요.</span></div>
+    ${lineSuggestHTML()}
+    <input type="text" id="f-line" data-bind="rev.line" value="${esc(S.rev.line)}" placeholder="직접 쓰거나 위 예시를 눌러 고르세요">
+  </section>
+  <section class="block">
+    <div class="block-head"><span class="mode">방식 3</span><b>담임으로서 기억에 남는 장면</b></div>
+    <textarea id="f-scene" data-bind="rev.scene" placeholder="예) 수능 전날 반 친구들 책상에 응원 쪽지를 몰래 붙여 둔 일">${esc(S.rev.scene)}</textarea>
+  </section>
+  <section class="block" style="--c:var(--accent)">
+    <div class="block-head"><span class="mode">방식 4</span><b>앞으로의 기대</b></div>
+    <div class="chips">${hopeChips}</div>
+    ${addRowHTML("hopes","직접 입력")}
+  </section>
+  <section class="block">
+    <div class="block-head"><span class="mode">방식 5</span><b>자유롭게 쓰기</b></div>
+    <textarea id="f-free" data-bind="rev.free" placeholder="학생에게 하고 싶은 말, 담임의 솔직한 평가를 편하게 적어 주세요.">${esc(S.rev.free)}</textarea>
+  </section>` + navHTML();
+}
+function lineSuggestHTML(){
+  const kws = S.rev.types;
+  if(!kws.length) return `<p class="lines-empty">방식 1에서 키워드를 고르면 어울리는 문장 예시가 여기에 나타나요.</p>`;
+  const groups = kws.filter(k=>LINE_MAP[k]).map(k=>`<div class="lines-group"><span class="lines-kw">${esc(k)}</span>
+    <div class="lines">${LINE_MAP[k].map(x=>lineBtn(x)).join("")}</div></div>`).join("");
+  const noPreset = kws.filter(k=>!LINE_MAP[k]);
+  const ai = S.rev.ai.length ? `<div class="lines-group"><span class="lines-kw">✦ 키워드 조합 추천</span><div class="lines">${S.rev.ai.map(x=>lineBtn(x)).join("")}</div></div>` : "";
+  const hint = noPreset.length ? `직접 입력한 키워드(${noPreset.map(esc).join(", ")})는 아래 버튼으로 추천받을 수 있어요.` : (kws.length>1 ? "고른 키워드를 함께 담은 문장은 아래 버튼으로 추천받을 수 있어요." : "");
+  return `<div class="lines-wrap">${groups}${ai}
+    ${AI===false ? "" : `<div class="lines-ai"><button class="btn" type="button" id="ai-lines">✦ 고른 키워드로 문장 더 추천받기</button><span class="block-desc" id="ai-status">${hint}</span></div>`}</div>`;
+}
+function lineBtn(x){ return `<button type="button" class="line-opt" data-line="${esc(x)}" aria-pressed="${S.rev.line===x}">${esc(x)}</button>`; }
+async function suggestLines(btn){
+  const st=$("ai-status");
+  btn.disabled=true; btn.innerHTML=`<span class="spin"></span>추천 문장 만드는 중`;
+  try{
+    const sample = await getSample(); if(!sample) throw {code:"unavailable"};
+    const p = `고등학교 3학년 담임교사가 학생부 행동특성 및 종합의견의 총평에 쓸 '한 문장 요약'을 고르려 한다. 학생을 표현하는 키워드는 다음과 같다: ${S.rev.types.join(", ")}.${S.student.career.trim()?` 희망 진로: ${S.student.career.trim()}.`:""}
+키워드를 자연스럽게 함께 담은 한 문장 요약을 5개 만들어라. 조건: 각 문장은 '~한 학생' 형태로 끝나는 명사구, 공백 포함 15~35자, 과장된 미사여구 없이 담백하고 진정성 있게, 서로 다른 표현으로.
+설명 없이 JSON만 출력: {"lines":["...","...","...","...","..."]}`;
+    let val;
+    try{ val = typeof sample.json==="function" ? await sample.json(p,{modelTier:"quick"}) : null; }catch(e){ if(e && (e.code==="not_granted"||e.code==="rate_limited")) throw e; }
+    if(!val){ const r=await sample(p,{modelTier:"quick"}); const m=r.text.match(/\{[\s\S]*\}/); val=m?JSON.parse(m[0]):null; }
+    if(!val || !Array.isArray(val.lines)) throw new Error("응답 형식을 읽지 못했어요");
+    S.rev.ai = val.lines.map(x=>String(x).trim()).filter(Boolean).slice(0,6);
+    const y=window.scrollY; render(); window.scrollTo(0,y);
+  }catch(e){ btn.disabled=false; btn.textContent="✦ 고른 키워드로 문장 더 추천받기"; st.className="block-desc err"; st.textContent=errMsg(e); }
+}
+function panelStep5(){
+  const missing = [];
+  AREA_KEYS.forEach(k=>{ if(!S.sel[k].length) missing.push(`${AREAS[k].label} 역량`); });
+  if(!filled(S.rec) && !filled(S.cls)) missing.push("3학년 기록·학급 활동");
+  const warn = missing.length ? `<p class="status err">${missing.join(", ")}이(가) 비어 있어요. 그대로 작성하면 내용이 일반적으로 써질 수 있어요.</p>` : "";
+  const res = S.results.length ? `<div class="results">${S.results.map((r,i)=>resultCard(r,i)).join("")}</div>`
+    : `<div class="empty">아직 작성한 결과가 없어요. 버튼을 누르면 입력한 내용을 정리해 3가지 버전을 한 번에 작성해요.</div>`;
+  return `<h2>STEP 5 · 행발 작성</h2>
+  <p class="lead">${S.student.name? esc(S.student.name)+" 학생 · ":""}같은 내용을 진심의 정도만 다르게 해서 3가지 버전으로 써요. 결과는 바로 고쳐 쓸 수 있고, 바이트 수가 실시간으로 다시 계산돼요.</p>
+  <div class="target-row"><b>목표 분량</b>
+    <div class="seg" role="radiogroup" aria-label="목표 분량">${[1000,1200,1500].map(t=>`<button type="button" role="radio" aria-checked="${S.target===t}" data-target="${t}">${t===1500?"1500B (최대)":t+"B"}<small>약 ${Math.round((t===1500?1480:t)/3.05)}자</small></button>`).join("")}</div>
+    ${S.low?`<span class="block-desc">활동이 적은 학생은 담백하게 1000~1200바이트로 써도 괜찮아요.</span>`:""}</div>
+  <div class="vgrid">${S.versions.map((v,i)=>`<div class="vcard"><div class="vtop"><span class="heart">${hearts(v.heart)}</span><input type="text" id="vname-${i}" data-vname="${i}" value="${esc(v.name)}" aria-label="버전 ${i+1} 이름"></div>
+    <textarea id="vdesc-${i}" data-vdesc="${i}" aria-label="버전 ${i+1} 기준">${esc(v.desc)}</textarea></div>`).join("")}</div>
+  <div class="target-row"><b>문단</b>
+    <div class="seg" role="radiogroup" aria-label="문단 나누기">${[["split","예시처럼 2~3문단"],["one","한 문단"]].map(([k,l])=>`<button type="button" role="radio" aria-checked="${S.para===k}" data-para="${k}">${l}<small>${k==="split"?"줄바꿈 1번 = 2B":"줄바꿈 없음"}</small></button>`).join("")}</div></div>
+  <details class="opts">
+    <summary>문체 예시 · 기본 ${BUILTIN_EX.length+BUILTIN_LOW.length}개${S.examples.trim()?" + 추가 예시 입력됨":""}</summary>
+    <p class="hint" style="margin:10px 0 6px">선생님이 주신 예시의 문장 구성과 끝맺음을 따라 써요. 활동이 적은 학생 모드에서는 활동 적은 예시를 먼저 참고해요.</p>
+    <div class="ex-list">${BUILTIN_EX.map((x,i)=>exItem(`일반 예시 ${i+1}`,x)).join("")}${BUILTIN_LOW.map(x=>exItem("활동이 적은 학생 예시",x)).join("")}</div>
+    <div class="field" style="margin-top:10px"><label for="f-ex">추가 예시 (선택)</label><span class="hint">더 참고할 예시가 있으면 붙여 넣어 주세요. 이 브라우저에 저장돼요.</span>
+    <textarea id="f-ex" data-bind="examples" style="min-height:120px" placeholder="추가 예시 행발을 붙여 넣어 주세요.">${esc(S.examples)}</textarea></div>
+    <button class="btn ghost" type="button" id="ver-reset">버전 기준 기본값으로</button>
+  </details>
+  ${warn}
+  ${AI===false ? manualHTML() : `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px">
+    <button class="btn primary" type="button" id="gen">${S.results.length? "3가지 버전 새로 작성" : "행발 3가지 버전 작성하기"}</button>
+    <button class="btn ghost" type="button" id="show-prompt">프롬프트 보기·복사</button>
+  </div>
+  <div class="status" id="gen-status" aria-live="polite"></div>
+  <div class="prompt-box" id="prompt-box" hidden><textarea id="prompt-text" readonly aria-label="작성 프롬프트"></textarea>
+    <div class="res-actions"><button class="btn" type="button" id="copy-prompt">프롬프트 복사</button></div></div>`}
+  <div style="margin-top:14px">${res}</div>` + navHTML();
+}
+function manualHTML(){
+  return `<div class="manual">
+    <div class="mstep"><span class="k">1</span><div><b>프롬프트 복사</b><div class="block-desc">입력한 내용이 모두 담긴 작성 요청문을 복사해요.</div></div>
+      <button class="btn primary" type="button" id="copy-prompt">프롬프트 복사</button></div>
+    <div class="mstep"><span class="k">2</span><div><b>Claude에 붙여 넣기</b><div class="block-desc"><a href="https://claude.ai/new" target="_blank" rel="noopener">claude.ai</a>에서 새 채팅을 열고 붙여 넣어 보내세요.</div></div></div>
+    <div class="mstep"><span class="k">3</span><div style="flex:1"><b>Claude 답변 붙여 넣기</b><div class="block-desc">답변 전체를 그대로 복사해 넣으면 3가지 버전으로 나눠 바이트 수를 계산해요.</div>
+      <textarea id="paste-res" style="margin-top:8px;min-height:110px" placeholder='{"versions":[{"text":"..."}, ...]} 형태의 답변을 붙여 넣어 주세요.'></textarea>
+      <div class="res-actions"><button class="btn primary" type="button" id="load-res">결과 불러오기</button></div></div></div>
+    <div class="status" id="gen-status" aria-live="polite"></div>
+  </div>`;
+}
+function parsePasted(txt){
+  try{ return parseVersions(txt); }catch(e){}
+  const parts = txt.split(/(?:^|\n)\s*(?:\*\*)?\s*(?:버전|version)\s*\d[^\n]*\n/i).map(x=>x.trim()).filter(x=>x.length>40);
+  if(parts.length) return parts.slice(0,3).map(x=>({text:cleanText(x)}));
+  throw new Error("답변에서 행발을 찾지 못했어요. Claude 답변 전체를 붙여 넣어 주세요");
+}
+function shortenPrompt(text){
+  return `아래 학교생활기록부 행발을 나이스 기준 1450바이트 이하(한글 3바이트, 공백·부호 1바이트, 공백 포함 대략 470자 이하)로 줄여라. 학업·공동체·인성의 비중, 문체, 진심의 정도(어조)는 유지하고 새로운 내용은 넣지 않는다. ${S.para==="one"?"줄바꿈 없이":"원래 문단 구분은 그대로 두고"} 본문만 출력한다.\n\n${text}`;
+}
+function exItem(label,x){
+  return `<div class="ex-item"><div class="ex-head"><b>${label}</b><span>${neisBytes(x).toLocaleString()}B</span></div><p>${esc(x).replace(/\n/g,"<br>")}</p></div>`;
+}
+function resultCard(r,i){
+  const b = neisBytes(r.text), v=S.versions[i]||{heart:i+1,name:""};
+  return `<div class="res">
+    <div class="res-head"><h4><span class="heart">${hearts(v.heart)}</span> 버전 ${i+1} · ${esc(v.name)}</h4>
+      <span class="pill ${b>1500?'over':'ok'}" id="pill-${i}">${b.toLocaleString()} / 1,500B · ${[...r.text].length}자</span></div>
+    <textarea id="res-${i}" data-resedit="${i}" aria-label="버전 ${i+1} 행발">${esc(r.text)}</textarea>
+    <div class="res-actions">
+      <button class="btn" type="button" data-copy="${i}">복사</button>
+      ${AI===false ? `<button class="btn ghost" type="button" data-regen-copy="${i}">이 버전 다시 쓰기 프롬프트 복사</button>${b>1500?`<button class="btn ghost" type="button" data-shorten-copy="${i}">줄이기 프롬프트 복사</button>`:""}`
+        : `<button class="btn ghost" type="button" data-regen="${i}">이 버전만 다시 쓰기</button>${b>1500?`<button class="btn ghost" type="button" data-shorten="${i}">1500바이트로 줄이기</button>`:""}`}
+    </div></div>`;
+}
+function render(){
+  renderSteps(); renderSum();
+  $("panel").innerHTML = [panelStep1,panelStep2,panelStep3,panelStep4,panelStep5][S.step]();
+}
+function go(i){ S.step=i; render(); window.scrollTo({top:0,behavior:"smooth"}); }
+
+/* ---------- prompt ---------- */
+function block(list, bind){
+  const lines = list.filter(r=>S[bind][r.k].trim()).map(r=>`- ${r.label}: ${S[bind][r.k].trim()}`);
+  return lines.length ? lines.join("\n") : "- (입력 없음)";
+}
+function exampleBlock(){
+  const list = (S.low ? BUILTIN_LOW.map(x=>"(활동이 적은 학생 예시) "+x) : []).concat(BUILTIN_EX);
+  const extra = S.examples.trim();
+  return `\n[참고 예시: 문체, 구성, 호흡만 참고하고 내용과 표현은 베끼지 말 것]\n${list.map((x,i)=>`<예시 ${i+1}>\n${x}`).join("\n\n")}${extra?`\n\n<선생님 추가 예시>\n${extra}`:""}\n`;
+}
+function cleanText(t){
+  const parts = String(t||"").replace(/\r/g,"").split(/\n+/).map(x=>x.trim()).filter(Boolean);
+  return parts.join(S.para==="one" ? " " : "\n");
+}
+function targetText(){
+  const hi = S.target===1500 ? 1480 : S.target, lo = hi - 150;
+  return `목표는 ${lo}~${hi}바이트(공백 포함 대략 ${Math.round(lo/3.05)}~${Math.round(hi/3.05)}자).`;
+}
+function buildPrompt(onlyIndex){
+  const comp = AREA_KEYS.map(k=>`- ${AREAS[k].label} (비중 ${S.areaW[k]}/5): ${S.sel[k].join(", ") || "(선택 없음: 기록을 바탕으로 무리 없이 서술)"}`).join("\n");
+  const r = S.rev;
+  const sh = areaShares();
+  const review = [
+    r.types.length && `- 학생을 표현하는 키워드: ${r.types.join(", ")}`,
+    r.line.trim() && `- 한 문장 요약: ${r.line.trim()}`,
+    r.scene.trim() && `- 기억에 남는 장면: ${r.scene.trim()}`,
+    r.hopes.length && `- 앞으로의 기대: ${r.hopes.join(", ")}`,
+    r.free.trim() && `- 자유 서술: ${r.free.trim()}`
+  ].filter(Boolean).join("\n") || "- (입력 없음: 기록을 바탕으로 담임의 평가를 짧게 작성)";
+  const idxs = onlyIndex==null ? [0,1,2] : [onlyIndex];
+  const vers = idxs.map(i=>{ const v=S.versions[i]; return `버전 ${i+1} [${v.name} / 진심의 정도 3단계 중 ${v.heart}단계]: ${v.desc}`; }).join("\n");
+  return `너는 고등학교 3학년 담임교사가 학교생활기록부 '행동특성 및 종합의견'(행발)을 쓰도록 돕는다. 교사가 단계별로 입력한 자료를 정리해 행발을 작성한다.
+
+[작성 규칙]
+1. 분량: 나이스 기준 1500바이트 이하. 한글 1자 3바이트, 공백·숫자·영문·문장부호 1바이트로 계산한다. ${targetText()} 절대 1500바이트를 넘기지 않는다.
+2. ${S.para==="one" ? "줄바꿈 없이 한 문단으로 쓴다." : "참고 예시처럼 내용 흐름(학업·탐구 / 활동과 역할 / 교우 관계와 총평 등)에 따라 2~3개 문단으로 나누어 쓴다. 문단 사이에는 줄바꿈 1번만 넣고 빈 줄은 넣지 않는다. 줄바꿈 1번은 2바이트로 계산한다."}
+3. 학업, 공동체, 인성 세 영역을 모두 담고, 마지막은 담임 총평으로 마무리한다. 교사가 영역마다 강조하고 싶은 정도를 1~5로 정했다(학업 ${S.areaW.acad}, 공동체 ${S.areaW.comm}, 인성 ${S.areaW.char}). 영역별 분량은 이 비율(학업 약 ${sh.acad}%, 공동체 약 ${sh.comm}%, 인성 약 ${sh.char}%)에 맞춰 배분한다. 비중이 높은 영역은 구체적인 근거와 함께 더 깊이 쓰고, 낮은 영역은 짧게 쓰되 빠뜨리지는 않는다.
+4. 선택된 역량은 이름을 나열하지 말고, 기록과 관찰에 나온 행동을 통해 드러나게 쓴다.
+5. 자율·진로·동아리·봉사 기록은 활동 내용을 그대로 옮기지 말고, 그 활동에서 드러난 성향과 태도, 성장으로 재구성한다. 활동명 나열은 피한다.
+6. 교사가 준 자료만 사실 근거로 쓴다. 주어지지 않은 대회명, 활동명, 수치, 사건은 지어내지 않는다.
+7. 학생 이름, 특정 대학·기관·상호명, 교외 수상, 자격증, 사교육, 부모·가정 정보는 쓰지 않는다.
+8. 문체는 아래 [참고 예시]의 느낌을 따른다.
+ - 첫 문장은 학생의 핵심 성향을 규정하며 시작한다(예: '~하는 모습이 매우 인상적인 학생임', '~이 뛰어난 학생으로 ~을 보여줌').
+ - 구체적인 장면은 '특히,'로 이끌어 사실을 제시한다. '특히'는 문단마다 한 번 정도만 쓴다.
+ - 사실 뒤에는 그 행동이 보여 주는 역량을 해석하는 문장을 붙인다(예: '~하는 태도는 이 학생의 ~을 잘 나타냄').
+ - '단순히 ~에 그치지 않고', '~을 넘어', '~과는 달리' 같은 대비 표현으로 학생의 깊이를 드러낼 수 있다.
+ - 문장 끝은 '~함', '~임', '~보임', '~돋보임', '~인상적임', '~얻음', '~갖춤', '~기대됨' 같은 명사형 종결을 고루 섞는다. 같은 종결, 특히 '인상적임'은 한 편에 2번까지만 쓴다.
+ - 마지막 문장은 학급에서의 존재감이나 앞으로의 기대로 마무리한다.
+9. 버전은 같은 사실을 바탕으로 하되 '진심의 정도'가 확실히 다르게 느껴지도록 쓴다. 단계가 높을수록 담임의 신뢰와 애정, 추천의 강도가 커진다. 단계가 낮은 버전은 사실 위주로 담백하게 쓴다. 어느 버전도 미사여구를 반복하거나 사실을 부풀리지 않는다.
+${S.low ? `10. [활동이 적은 학생 모드] 이 학생은 눈에 띄는 활동 기록이 적다. 활동을 만들어 내지 말고, 일상 관찰(출결·생활, 수업 태도, 관계, 역할, 성격)을 중심으로 '무엇을 했는지'보다 '어떤 사람인지'를 쓴다. 소극적이거나 무난한 모습은 신중함, 원만함, 자기 자리에서 맡은 일을 해내는 태도처럼 긍정적으로 해석하되 부풀리지 않는다. 막연한 칭찬을 늘어놓기보다 관찰한 장면 하나를 구체적으로 쓴다. 학업·공동체·인성 비중은 지키되 근거가 적은 영역은 짧게 쓴다. 총평은 잠재력과 앞으로의 기대로 마무리한다. 진심의 정도가 높은 버전도 과장 없이 담임의 따뜻한 시선과 믿음으로 표현한다.\n` : ""}${exampleBlock()}
+[STEP 1. 영역별 역량]
+- 희망 진로·계열: ${S.student.career.trim() || "(미입력)"}
+${comp}
+
+[STEP 2. 3학년 기록]
+${block(RECORDS,"rec")}
+
+[STEP 3. 학급 활동]
+${block(CLASSACT,"cls")}
+
+${S.low ? `[일상 관찰 체크]
+${S.obs.length ? S.obs.map(x=>"- "+x).join("\n") : "- (선택 없음)"}
+${S.teacherNote.trim() ? "- 교과 선생님·친구에게 들은 말: "+S.teacherNote.trim() : ""}
+
+` : ""}[STEP 4. 담임 총평]
+${review}
+
+[작성할 버전]
+${vers}
+
+[출력 형식]
+설명 없이 아래 JSON만 출력한다. versions 배열에 ${idxs.length}개 항목, 위 버전 순서대로.
+{"versions":[{"text":"행발 본문"}]}`;
+}
+function parseVersions(val){
+  if(typeof val==="string"){ const m=val.match(/\{[\s\S]*\}/); val = m ? JSON.parse(m[0]) : null; }
+  if(!val || !Array.isArray(val.versions)) throw new Error("응답 형식을 읽지 못했어요");
+  return val.versions.map(v=>({text:cleanText(v.text)}));
+}
+let samplePromise=null;
+let AI=null; // null: 확인 중, true: 앱 안에서 Claude 사용, false: 복사·붙여넣기 방식
+function getSample(){
+  if(!samplePromise){
+    samplePromise = (window.claude && typeof window.claude.use==="function") ? window.claude.use("sample").catch(()=>null) : Promise.resolve(null);
+  }
+  return samplePromise;
+}
+async function ask(prompt){
+  const sample = await getSample();
+  if(!sample) throw {code:"unavailable"};
+  try{ if(typeof sample.json==="function") return parseVersions(await sample.json(prompt,{modelTier:"default"})); }
+  catch(e){ if(e && (e.code==="not_granted"||e.code==="rate_limited")) throw e; }
+  const r = await sample(prompt,{modelTier:"default"});
+  return parseVersions(r.text);
+}
+async function shortenText(text){
+  const sample = await getSample();
+  if(!sample) throw {code:"unavailable"};
+  const r = await sample(shortenPrompt(text),{modelTier:"default"});
+  return cleanText(r.text.replace(/^["'\s]+|["'\s]+$/g,""));
+}
+function errMsg(e){
+  if(e && e.code==="unavailable") return "이 화면에서는 Claude 작성 기능을 쓸 수 없어요. '프롬프트 보기·복사'로 복사해 Claude 채팅에 붙여 넣어 주세요.";
+  if(e && e.code==="not_granted") return "Claude 작성 권한이 허용되지 않았어요. 허용 후 다시 눌러 주세요. 또는 프롬프트를 복사해 채팅에서 쓸 수 있어요.";
+  if(e && e.code==="rate_limited") return "요청이 많아 잠시 막혔어요. 1~2분 뒤에 다시 시도해 주세요.";
+  return "작성 중 문제가 생겼어요. 다시 시도해 주세요." + (e && e.message ? ` (${e.message})` : "");
+}
+async function fixOverflow(list, status, offset=0){
+  for(let i=0;i<list.length;i++){
+    if(neisBytes(list[i].text)>1500){
+      if(status) status.innerHTML=`<span class="spin"></span>버전 ${i+1+offset}이 1500바이트를 넘어 줄이는 중이에요…`;
+      try{ list[i].text = await shortenText(list[i].text); }catch(e){}
+    }
+  }
+  return list;
+}
+async function generate(btn){
+  const status=$("gen-status");
+  btn.disabled=true; status.className="status"; status.innerHTML=`<span class="spin"></span>입력한 내용을 정리해 3가지 버전을 작성하는 중이에요… (20~30초 정도 걸려요)`;
+  try{
+    const list = (await ask(buildPrompt())).slice(0,3);
+    await fixOverflow(list, status);
+    S.results=list; render(); toast("3가지 버전을 작성했어요");
+  }catch(e){ status.className="status err"; status.textContent=errMsg(e); btn.disabled=false; }
+}
+async function regenOne(i, btn){
+  const old=btn.textContent; btn.disabled=true; btn.innerHTML=`<span class="spin"></span>다시 쓰는 중`;
+  try{
+    const list = await ask(buildPrompt(i)); await fixOverflow(list,null,i);
+    S.results[i]=list[0]; render(); toast(`버전 ${i+1}을 다시 썼어요`);
+  }catch(e){ btn.disabled=false; btn.textContent=old; const st=$("gen-status"); st.className="status err"; st.textContent=errMsg(e); }
+}
+async function shortenOne(i, btn){
+  btn.disabled=true; btn.innerHTML=`<span class="spin"></span>줄이는 중`;
+  try{ S.results[i].text = await shortenText(S.results[i].text); render(); toast("줄였어요"); }
+  catch(e){ const st=$("gen-status"); st.className="status err"; st.textContent=errMsg(e); btn.disabled=false; btn.textContent="1500바이트로 줄이기"; }
+}
+
+/* ---------- events ---------- */
+function selArr(group){ return AREA_KEYS.includes(group) ? S.sel[group] : group==="obs" ? S.obs : S.rev[group]; }
+function presetList(group){ return AREA_KEYS.includes(group) ? AREAS[group].items : group==="types" ? TYPE_KW : group==="obs" ? OBS_ALL : HOPE_KW; }
+function setPath(path,val){ const [a,b]=path.split("."); if(b===undefined) S[a]=val; else S[a][b]=val; }
+document.addEventListener("click", e=>{
+  const t=e.target;
+  const del=t.closest("[data-del]");
+  if(del){
+    e.stopPropagation();
+    const g=del.dataset.del, v=del.dataset.v;
+    S.custom[g]=S.custom[g].filter(x=>x!==v);
+    const arr=selArr(g), i=arr.indexOf(v); if(i>=0) arr.splice(i,1);
+    persist(); render(); return;
+  }
+  const stepBtn=t.closest("[data-step]"); if(stepBtn){ go(+stepBtn.dataset.step); return; }
+  const goBtn=t.closest("[data-go]"); if(goBtn){ go(+goBtn.dataset.go); return; }
+  const chip=t.closest("[data-chip]");
+  if(chip){
+    const g=chip.dataset.chip, v=chip.dataset.v, arr=selArr(g), i=arr.indexOf(v);
+    if(i>=0){ arr.splice(i,1); } else { arr.push(v); }
+    const y=window.scrollY; render(); window.scrollTo(0,y);
+    const again=document.querySelector(`[data-chip="${g}"][data-v="${CSS.escape(v)}"]`); again && again.focus({preventScroll:true}); return;
+  }
+  const add=t.closest("[data-add]"); if(add){ addCustom(add.dataset.add); return; }
+  const wb=t.closest("[data-w]");
+  if(wb){ S.areaW[wb.dataset.w]=+wb.dataset.n; const y=window.scrollY; render(); window.scrollTo(0,y);
+    const again=document.querySelector(`[data-w="${wb.dataset.w}"][data-n="${wb.dataset.n}"]`); again && again.focus({preventScroll:true}); return; }
+  const lo=t.closest("[data-line]");
+  if(lo){ S.rev.line=lo.dataset.line; const y=window.scrollY; render(); window.scrollTo(0,y); toast("한 문장 요약에 넣었어요"); return; }
+  if(t.id==="ai-lines"){ suggestLines(t); return; }
+  if(t.id==="fill-sample"){ fillSample(); return; }
+  if(t.id==="fill-sample-low"){ fillSampleLow(); return; }
+  const pa=t.closest("[data-para]"); if(pa){ S.para=pa.dataset.para; const y=window.scrollY; render(); window.scrollTo(0,y); return; }
+  const tg=t.closest("[data-target]"); if(tg){ S.target=+tg.dataset.target; const y=window.scrollY; render(); window.scrollTo(0,y); return; }
+  if(t.id==="reset-student"){ S=Object.assign(blankState(S),{step:0}); render(); toast("새 학생으로 초기화했어요. 예시·직접 추가 항목은 유지돼요"); return; }
+  if(t.id==="ver-reset"){ S.versions=DEFAULT_VERSIONS.map(v=>({...v})); persist(); render(); return; }
+  if(t.id==="gen"){ generate(t); return; }
+  if(t.id==="show-prompt"){ const box=$("prompt-box"); box.hidden=!box.hidden; $("prompt-text").value=buildPrompt(); return; }
+  if(t.id==="copy-prompt"){ copyText(buildPrompt()); return; }
+  if(t.id==="load-res"){
+    const st=$("gen-status");
+    try{ const list=parsePasted($("paste-res").value||""); S.results=list; render(); toast(`${list.length}개 버전을 불러왔어요`); }
+    catch(err){ st.className="status err"; st.textContent=err.message; }
+    return;
+  }
+  const rc=t.closest("[data-regen-copy]"); if(rc){ copyText(buildPrompt(+rc.dataset.regenCopy)); return; }
+  const sc=t.closest("[data-shorten-copy]"); if(sc){ copyText(shortenPrompt(S.results[+sc.dataset.shortenCopy].text)); return; }
+  const cp=t.closest("[data-copy]"); if(cp){ copyText(S.results[+cp.dataset.copy].text); return; }
+  const rg=t.closest("[data-regen]"); if(rg){ regenOne(+rg.dataset.regen, rg); return; }
+  const sh=t.closest("[data-shorten]"); if(sh){ shortenOne(+sh.dataset.shorten, sh); return; }
+});
+document.addEventListener("change", e=>{
+  if(e.target.id==="low-mode"){
+    S.low=e.target.checked;
+    if(S.low && S.target===1500) S.target=1200;
+    S.para = S.low ? "one" : "split";
+    if(!S.low && S.target<1500) S.target=1500;
+    const y=window.scrollY; render(); window.scrollTo(0,y);
+    toast(S.low?"활동이 적은 학생 모드를 켰어요":"활동이 적은 학생 모드를 껐어요");
+  }
+});
+document.addEventListener("input", e=>{
+  const t=e.target;
+  if(t.dataset.bind){ setPath(t.dataset.bind,t.value); if(t.dataset.bind==="examples") persist(); renderSteps(); renderSum(); return; }
+  if(t.dataset.vname!==undefined){ S.versions[+t.dataset.vname].name=t.value; persist(); return; }
+  if(t.dataset.vdesc!==undefined){ S.versions[+t.dataset.vdesc].desc=t.value; persist(); return; }
+  if(t.dataset.resedit!==undefined){
+    const i=+t.dataset.resedit; S.results[i].text=t.value;
+    const b=neisBytes(t.value), pill=$("pill-"+i);
+    pill.textContent=`${b.toLocaleString()} / 1,500B · ${[...t.value].length}자`; pill.className="pill "+(b>1500?"over":"ok");
+  }
+});
+document.addEventListener("keydown", e=>{
+  if(e.key==="Enter" && !e.isComposing && e.target.id && e.target.id.startsWith("add-")){ e.preventDefault(); addCustom(e.target.id.slice(4)); }
+});
+function addCustom(g){
+  const inp=$("add-"+g); const v=(inp.value||"").trim(); if(!v) return;
+  if(!presetList(g).includes(v) && !S.custom[g].includes(v)) S.custom[g].push(v);
+  const arr=selArr(g); if(!arr.includes(v)) arr.push(v);
+  persist(); const y=window.scrollY; render(); window.scrollTo(0,y);
+  const n=$("add-"+g); n && n.focus({preventScroll:true}); toast(`'${v}'을(를) 추가하고 선택했어요`);
+}
+function fillSampleLow(){
+  S = Object.assign(blankState(S), {step:0, low:true, target:1200, para:"one"});
+  S.student={name:"예시 학생(활동 적음)", career:"미정"};
+  S.sel={acad:["과제 수행의 성실성"], comm:["규칙 준수","친화력"], char:["성실성","정서적 안정"]};
+  S.areaW={acad:3,comm:3,char:4};
+  S.obs=["3년 개근(지각·결석 없음)","필기를 꼼꼼히 함","과제를 빠짐없이 제출함","친구들과 갈등 없이 원만하게 지냄","청소 구역을 책임감 있게 맡음","말수는 적지만 진중함"];
+  S.cls={role:"우유 당번. 1년 동안 빠짐없이 우유를 나눠 줌.", events:"", daily:"쉬는 시간에도 자리에서 조용히 책을 읽거나 공부함.", attend:"수능 이후에도 정해진 시간에 등교함."};
+  S.teacherNote="국어 선생님: 발표는 거의 하지 않지만 글쓰기 과제는 늘 성의 있게 써 옴.";
+  S.rev={types:["묵묵한 노력형"], line:"눈에 띄지 않는 자리에서도 묵묵히 제 몫을 해내는 학생", scene:"", hopes:["스스로 길을 개척해 나갈 것"], free:"", ai:[]};
+  render(); toast("활동이 적은 예시 학생으로 채웠어요");
+}
+function fillSample(){
+  S.low=false; S.target=1500; S.para="split"; S.obs=[]; S.teacherNote="";
+  S.student={name:"예시 학생", career:"생명공학 계열"};
+  S.sel={acad:["탐구력","학업 성장(성취 향상)"], comm:["또래 멘토링(학습 도움)","배려"], char:["성실성","회복탄력성"]};
+  S.areaW={acad:4,comm:3,char:3};
+  S.rec={
+    officer:"1학기 학급 부반장. 학급 회의를 진행하고 체육대회 반 티 디자인 의견이 갈리자 투표 방식을 제안해 합의를 이끎.",
+    auto:"학급 자치 회의에서 '수능 D-100 응원 프로젝트'를 제안하고 친구들의 의견을 모아 응원 게시판을 꾸밈.",
+    career:"생명공학자의 연구 윤리에 관심을 갖고 유전자 가위 기술의 쟁점을 조사해 발표함. 발표 후 질문에 근거를 들어 차분히 답함.",
+    volunteer:"교내 환경 정화 활동에 꾸준히 참여함.",
+    club:"생명과학 실험 동아리에서 효소 반응 실험의 결과가 예상과 다르자 변인을 다시 설계해 재실험함."
+  };
+  S.cls={
+    role:"환경부장. 1년간 분리수거와 교실 정리를 맡아 빠짐없이 해냄.",
+    events:"수능 전 학급 롤링페이퍼를 기획함.",
+    daily:"쉬는 시간마다 친구들에게 생명과학 개념을 정리해 설명해 줌. 전학 온 친구에게 먼저 말을 걸고 급식을 함께 먹음.",
+    attend:"3년 개근. 6월 모의고사 후 성적이 떨어져 힘들어했으나 상담 후 계획을 다시 세우고 꾸준히 수험 생활을 이어 감."
+  };
+  S.rev={types:["묵묵한 노력형","따뜻한 조력자"], line:"말보다 행동으로 신뢰를 쌓아 온 학생", scene:"수능 전날 반 친구들 책상에 응원 쪽지를 몰래 붙여 둔 일", hopes:["대학에서 더 크게 성장할 것"], free:"", ai:[]};
+  S.results=[]; render(); toast("예시 학생으로 채웠어요. STEP을 넘기며 확인해 보세요");
+}
+render();
+getSample().then(sm=>{ AI=!!sm; const y=window.scrollY; render(); window.scrollTo(0,y); });
+</script>
+</body>
+</html>
