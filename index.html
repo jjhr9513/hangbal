@@ -217,6 +217,19 @@ aside.sum h3{margin:0 0 12px;font-size:15px}
 .mstep .k{flex:none;width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:700;font-size:13px}
 .mstep > div{flex:1;min-width:200px}
 .mstep a{color:var(--accent);font-weight:600}
+.opt-tag{font-size:12px;font-weight:600;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 8px;vertical-align:3px}
+.tips{margin:0 0 14px;padding-left:18px;font-size:13.5px;color:var(--muted);display:grid;gap:2px}
+.tips b{color:var(--ink)}
+.ex-peek{margin-top:8px;font-size:13px}
+.ex-peek summary{cursor:pointer;color:var(--muted)}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.choice{display:flex;gap:12px;align-items:flex-start;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:14px;cursor:pointer}
+.choice:hover{border-color:var(--accent)}
+.choice b{display:block;font-size:15px;margin-bottom:2px}
+.choice .radio{flex:none;width:18px;height:18px;border-radius:50%;border:2px solid var(--line);margin-top:2px}
+.choice[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.choice[aria-pressed="true"] .radio{border-color:var(--accent);background:radial-gradient(var(--accent) 45%, transparent 50%)}
+@media (max-width:520px){.choices{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -302,7 +315,8 @@ const STEP_META = [
   {t:"3학년 기록", s:"임원·창체·봉사"},
   {t:"학급 활동", s:"1인1역·관찰"},
   {t:"담임 총평", s:"여러 방식으로"},
-  {t:"행발 작성", s:"3가지 버전"}
+  {t:"행발 작성", s:"3가지 버전"},
+  {t:"내 예시", s:"어투 맞추기 (선택)"}
 ];
 
 function blankState(keep){
@@ -317,6 +331,9 @@ function blankState(keep){
     rev:{types:[], line:"", scene:"", hopes:[], free:"", ai:[]},
     custom: keep ? keep.custom : {acad:[],comm:[],char:[],types:[],hopes:[],obs:[]},
     examples: keep ? keep.examples : "",
+    exGood: keep ? keep.exGood : "",
+    exLow: keep ? keep.exLow : "",
+    exMode: keep ? keep.exMode : null,
     versions: keep ? keep.versions : DEFAULT_VERSIONS.map(v=>({...v})),
     results:[]
   };
@@ -328,10 +345,14 @@ try{
   if(saved){
     S.custom = Object.assign(S.custom, saved.custom||{});
     S.examples = saved.examples||"";
+    S.exGood = saved.exGood || saved.examples || "";
+    S.exLow = saved.exLow || "";
+    S.exMode = saved.exMode || ((S.exGood.trim()||S.exLow.trim()) ? "own" : null);
     if(Array.isArray(saved.versions)&&saved.versions.length===3) S.versions = saved.versions;
   }
 }catch(e){}
-function persist(){ try{ localStorage.setItem(LS_KEY, JSON.stringify({custom:S.custom, examples:S.examples, versions:S.versions})); }catch(e){} }
+S.step = S.exMode ? 0 : 5;
+function persist(){ try{ localStorage.setItem(LS_KEY, JSON.stringify({custom:S.custom, exGood:S.exGood, exLow:S.exLow, exMode:S.exMode, versions:S.versions})); }catch(e){} }
 
 function neisBytes(str){
   let b=0;
@@ -356,7 +377,11 @@ function areaShares(){
 const filled = obj => Object.values(obj).filter(v=>String(v).trim()).length;
 
 /* ---------- stepper & summary ---------- */
+const exCount = t => t.trim() ? t.trim().split(/\n\s*\n/).filter(x=>x.trim()).length : 0;
+const OG = () => S.exMode==="own" ? S.exGood : "";
+const OL = () => S.exMode==="own" ? S.exLow : "";
 function stepDone(i){
+  if(i===5) return !!S.exMode;
   if(i===0) return AREA_KEYS.every(k=>S.sel[k].length);
   if(i===1) return filled(S.rec)>0 || S.low;
   if(i===2) return filled(S.cls)>0 || S.obs.length>0;
@@ -368,9 +393,10 @@ function stepSub(i){
   if(i===1){ const n=filled(S.rec); return n?`${n}/${RECORDS.length}개 입력`:(S.low?"선택 사항":STEP_META[1].s); }
   if(i===2 && S.obs.length){ return `관찰 ${S.obs.length}개 · 메모 ${filled(S.cls)}개`; }
   if(i===2){ const n=filled(S.cls); return n?`${n}/${CLASSACT.length}개 입력`:STEP_META[2].s; }
+  if(i===5){ if(S.exMode==='none') return '예시 없이 · 기본 어투'; if(S.exMode==='own'){ const a=exCount(S.exGood), b=exCount(S.exLow); return `잘한 ${a} · 활동 적은 ${b}`; } return STEP_META[5].s; }
   return STEP_META[i].s;
 }
-const ORDER = () => S.low ? [0,3,4] : [0,1,2,3,4];
+const ORDER = () => S.low ? [5,0,3,4] : [5,0,1,2,3,4];
 const stepNo = p => ORDER().indexOf(p) + 1;
 const stepTitle = p => (S.low && p===0) ? "역량·관찰" : STEP_META[p].t;
 function renderSteps(){
@@ -402,7 +428,7 @@ function renderSum(){
     ${S.low ? chk(S.obs.length>0, `관찰 체크 ${S.obs.length}개`) : chk(filled(S.rec)>0, `3학년 기록 ${filled(S.rec)}/${RECORDS.length}`)}
     ${S.low ? "" : chk(filled(S.cls)>0, `학급 활동 ${filled(S.cls)}/${CLASSACT.length}`)}
     ${chk(stepDone(3), "담임 총평")}
-    ${chk(true, `문체 예시 기본 ${BUILTIN_EX.length+BUILTIN_LOW.length}개${S.examples.trim()?" + 추가":""}`)}
+    ${chk(stepDone(5), S.exMode==="own" ? `내 예시 (잘한 ${exCount(S.exGood)} · 활동 적은 ${exCount(S.exLow)})` : S.exMode==="none" ? "내 예시 없이 · 기본 어투" : "예시 사용 여부 미선택")}
   </ul>`;
 }
 
@@ -432,7 +458,7 @@ function panelStep1(){
       ${addRowHTML(k, `목록에 없는 ${a.label} 역량 직접 입력`)}
     </section>`;
   }).join("");
-  return `<h2>STEP 1 · ${stepTitle(0)}</h2>
+  return `<h2>STEP ${stepNo(0)} · ${stepTitle(0)}</h2>
   <p class="lead">영역마다 이 학생에게 가장 잘 맞는 역량을 1~3개 고르세요. 각 영역 위의 1~5 척도로 학업·공동체·인성 중 어느 역량을 더 강조할지 정할 수 있어요(기본 3, 모두 같으면 고르게 써요).</p>
   <div class="row2">
     <div class="field"><label for="f-name">학생 구분 (행발에는 안 들어가요)</label><input type="text" id="f-name" data-bind="student.name" value="${esc(S.student.name)}" placeholder="예) 3-5 김OO"></div>
@@ -468,13 +494,13 @@ function textFields(list, bind){
     <textarea id="f-${bind}-${r.k}" data-bind="${bind}.${r.k}" placeholder="${esc(r.ph)}">${esc(S[bind][r.k])}</textarea></div>`).join("");
 }
 function panelStep2(){
-  return `<h2>STEP 2 · 3학년 기록</h2>
+  return `<h2>STEP ${stepNo(1)} · 3학년 기록</h2>
   <p class="lead">미리 작성해 둔 3학년 기록을 붙여 넣으세요. 해당 없는 칸은 비워 두면 돼요. 행발에는 활동 내용을 그대로 옮기지 않고, 그 활동에서 드러난 성향과 태도로 다시 정리해 써요.</p>
   ${S.low?`<p class="low-note">활동이 적은 학생 모드예요. 적을 기록이 없으면 이 단계는 비워 두고 넘어가도 돼요. 짧은 기록이라도 있으면 적어 주세요.</p>`:""}
   ${textFields(RECORDS,"rec")}` + navHTML();
 }
 function panelStep3(){
-  return `<h2>STEP 3 · 학급 활동</h2>
+  return `<h2>STEP ${stepNo(2)} · 학급 활동</h2>
   <p class="lead">담임만 볼 수 있는 모습이 행발을 차별화해요. 메모처럼 짧게 써도 괜찮아요.</p>
   ${S.low ? obsHTML() : ""}
   ${textFields(CLASSACT,"cls")}
@@ -565,11 +591,9 @@ function panelStep5(){
   <div class="target-row"><b>문단</b>
     <div class="seg" role="radiogroup" aria-label="문단 나누기">${[["split","예시처럼 2~3문단"],["one","한 문단"]].map(([k,l])=>`<button type="button" role="radio" aria-checked="${S.para===k}" data-para="${k}">${l}<small>${k==="split"?"줄바꿈 1번 = 2B":"줄바꿈 없음"}</small></button>`).join("")}</div></div>
   <details class="opts">
-    <summary>문체 예시 · 기본 ${BUILTIN_EX.length+BUILTIN_LOW.length}개${S.examples.trim()?" + 추가 예시 입력됨":""}</summary>
-    <p class="hint" style="margin:10px 0 6px">선생님이 주신 예시의 문장 구성과 끝맺음을 따라 써요. 활동이 적은 학생 모드에서는 활동 적은 예시를 먼저 참고해요.</p>
-    <div class="ex-list">${BUILTIN_EX.map((x,i)=>exItem(`일반 예시 ${i+1}`,x)).join("")}${BUILTIN_LOW.map(x=>exItem("활동이 적은 학생 예시",x)).join("")}</div>
-    <div class="field" style="margin-top:10px"><label for="f-ex">추가 예시 (선택)</label><span class="hint">더 참고할 예시가 있으면 붙여 넣어 주세요. 이 브라우저에 저장돼요.</span>
-    <textarea id="f-ex" data-bind="examples" style="min-height:120px" placeholder="추가 예시 행발을 붙여 넣어 주세요.">${esc(S.examples)}</textarea></div>
+    <summary>어투 예시 · ${usedExLabel()}</summary>
+    <p class="hint" style="margin:10px 0 8px">지금 이 학생은 <b>${usedExLabel()}</b>의 어투에 맞춰 써요. 내 예시는 '내 예시' 단계에서 넣거나 고칠 수 있어요.</p>
+    <button class="btn" type="button" data-go="5">내 예시 넣기·고치기</button>
     <button class="btn ghost" type="button" id="ver-reset">버전 기준 기본값으로</button>
   </details>
   ${warn}
@@ -602,6 +626,44 @@ function parsePasted(txt){
 function shortenPrompt(text){
   return `아래 학교생활기록부 행발을 나이스 기준 1450바이트 이하(한글 3바이트, 공백·부호 1바이트, 공백 포함 대략 470자 이하)로 줄여라. 학업·공동체·인성의 비중, 문체, 진심의 정도(어조)는 유지하고 새로운 내용은 넣지 않는다. ${S.para==="one"?"줄바꿈 없이":"원래 문단 구분은 그대로 두고"} 본문만 출력한다.\n\n${text}`;
 }
+function usedExLabel(){
+  if(S.low) return OL().trim() ? "내 활동 적은 학생 예시" : (OG().trim() ? "내 잘한 학생 예시(어투) + 기본 활동 적은 예시" : "기본 활동 적은 학생 예시");
+  return OG().trim() ? "내 잘한 학생 예시" : "기본 예시";
+}
+function panelStep0(){
+  const card = (bind,label,desc,ph,builtin)=>{
+    const n=exCount(S[bind]);
+    return `<section class="block" style="--c:var(--accent)">
+      <div class="block-head"><b>${label}</b><span class="block-desc">${desc}</span><span class="block-count">예시 <b>${n}</b>개</span></div>
+      <textarea id="f-${bind}" data-bind="${bind}" style="min-height:170px;background:var(--surface)" placeholder="${esc(ph)}">${esc(S[bind])}</textarea>
+      <details class="ex-peek"><summary>비워 두면 쓰는 기본 예시 보기</summary><div class="ex-list" style="margin-top:8px">${builtin.map((x,i)=>exItem(`기본 예시 ${i+1}`,x)).join("")}</div></details>
+    </section>`;
+  };
+  const choice = (k,title,desc)=>`<button type="button" class="choice" data-exmode="${k}" aria-pressed="${S.exMode===k}"><span class="radio" aria-hidden="true"></span><span><b>${title}</b><span class="block-desc">${desc}</span></span></button>`;
+  let body = "";
+  if(S.exMode==="own"){
+    body = `<ul class="tips">
+      <li>여러 학생 예시는 <b>빈 줄 한 줄</b>로 구분해 주세요.</li>
+      <li>학생 이름이나 특정 대학명은 지우고 넣어 주세요.</li>
+      <li>한쪽만 넣어도 돼요. 비어 있는 쪽은 기본 예시를 써요.</li>
+      <li>이 브라우저에만 저장돼서 다음 학생에도 계속 쓰여요.</li>
+    </ul>
+    ${card("exGood","잘한 학생 예시","활동이 많고 칭찬할 거리가 많은 학생","잘한 학생의 행발 예시를 붙여 넣어 주세요.\n\n(다른 학생 예시는 빈 줄로 구분)",BUILTIN_EX)}
+    ${card("exLow","활동이 적은 학생 예시","활동이 적은 학생 모드에서 이 어투를 써요","활동이 적은 학생의 행발 예시를 붙여 넣어 주세요.",BUILTIN_LOW)}`;
+  } else if(S.exMode==="none"){
+    const saved = S.exGood.trim()||S.exLow.trim();
+    body = `<p class="low-note">기본 예시 ${BUILTIN_EX.length+BUILTIN_LOW.length}개의 어투로 써요.${saved?" 넣어 둔 내 예시는 지워지지 않고 그대로 저장돼 있어서, 언제든 '내 예시로 어투 맞추기'로 다시 바꿀 수 있어요.":""}</p>
+    <details class="ex-peek"><summary>기본 예시 보기</summary><div class="ex-list" style="margin-top:8px">${BUILTIN_EX.map((x,i)=>exItem(`일반 예시 ${i+1}`,x)).join("")}${BUILTIN_LOW.map(x=>exItem("활동이 적은 학생 예시",x)).join("")}</div></details>`;
+  }
+  return `<h2>STEP 1 · 내 행발 예시</h2>
+  <p class="lead">예전에 써 둔 행발이 있으면 선생님의 어투(문장 끝맺음, 자주 쓰는 표현, 문장 길이)에 맞춰 쓸 수 있어요. 어떻게 시작할지 골라 주세요.</p>
+  <div class="choices" role="group" aria-label="예시 사용 여부">
+    ${choice("own","내 예시로 어투 맞추기","이전에 써 둔 행발을 붙여 넣어요")}
+    ${choice("none","내 예시 없이 시작하기","기본 예시의 어투로 써요")}
+  </div>
+  ${body}
+  <div class="nav"><span></span>${S.exMode ? `<button class="btn primary" type="button" data-go="0">다음: ${stepTitle(0)} →</button>` : `<span class="block-desc">위에서 하나를 고르면 다음으로 넘어갈 수 있어요.</span>`}</div>`;
+}
 function exItem(label,x){
   return `<div class="ex-item"><div class="ex-head"><b>${label}</b><span>${neisBytes(x).toLocaleString()}B</span></div><p>${esc(x).replace(/\n/g,"<br>")}</p></div>`;
 }
@@ -619,7 +681,7 @@ function resultCard(r,i){
 }
 function render(){
   renderSteps(); renderSum();
-  $("panel").innerHTML = [panelStep1,panelStep2,panelStep3,panelStep4,panelStep5][S.step]();
+  $("panel").innerHTML = [panelStep1,panelStep2,panelStep3,panelStep4,panelStep5,panelStep0][S.step]();
 }
 function go(i){ if(!ORDER().includes(i)) i = i<3 ? 3 : i; S.step=i; render(); window.scrollTo({top:0,behavior:"smooth"}); }
 
@@ -628,10 +690,20 @@ function block(list, bind){
   const lines = list.filter(r=>S[bind][r.k].trim()).map(r=>`- ${r.label}: ${S[bind][r.k].trim()}`);
   return lines.length ? lines.join("\n") : "- (입력 없음)";
 }
+const splitEx = t => t.trim().split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);
+function ownExUsed(){ return S.low ? !!(OL().trim()||OG().trim()) : !!OG().trim(); }
 function exampleBlock(){
-  const list = (S.low ? BUILTIN_LOW.map(x=>"(활동이 적은 학생 예시) "+x) : []).concat(BUILTIN_EX);
-  const extra = S.examples.trim();
-  return `\n[참고 예시: 문체, 구성, 호흡만 참고하고 내용과 표현은 베끼지 말 것]\n${list.map((x,i)=>`<예시 ${i+1}>\n${x}`).join("\n\n")}${extra?`\n\n<선생님 추가 예시>\n${extra}`:""}\n`;
+  const fmt = (title, arr) => `[${title}]\n` + arr.map((x,i)=>`<예시 ${i+1}>\n${x}`).join("\n\n");
+  const blocks = [];
+  if(S.low){
+    if(OL().trim()) blocks.push(fmt("선생님이 직접 쓴 활동이 적은 학생 예시: 이 어투를 가장 우선으로 따를 것", splitEx(OL())));
+    else blocks.push(fmt("활동이 적은 학생 기본 예시", BUILTIN_LOW));
+    if(OG().trim()) blocks.push(fmt("선생님이 직접 쓴 다른 학생 예시: 선생님의 말투와 표현 습관만 참고", splitEx(OG())));
+  } else {
+    if(OG().trim()) blocks.push(fmt("선생님이 직접 쓴 예시: 이 어투를 가장 우선으로 따를 것", splitEx(OG())));
+    else blocks.push(fmt("기본 예시", BUILTIN_EX));
+  }
+  return `\n[참고 예시 안내] 아래 예시는 문체, 구성, 호흡만 참고하고 내용과 표현은 베끼지 않는다.\n${blocks.join("\n\n")}\n`;
 }
 function cleanText(t){
   const parts = String(t||"").replace(/\r/g,"").split(/\n+/).map(x=>x.trim()).filter(Boolean);
@@ -664,7 +736,7 @@ function buildPrompt(onlyIndex){
 5. 자율·진로·동아리·봉사 기록은 활동 내용을 그대로 옮기지 말고, 그 활동에서 드러난 성향과 태도, 성장으로 재구성한다. 활동명 나열은 피한다.
 6. 교사가 준 자료만 사실 근거로 쓴다. 주어지지 않은 대회명, 활동명, 수치, 사건은 지어내지 않는다.
 7. 학생 이름, 특정 대학·기관·상호명, 교외 수상, 자격증, 사교육, 부모·가정 정보는 쓰지 않는다.
-8. 문체는 아래 [참고 예시]의 느낌을 따른다.
+8. 문체는 아래 [참고 예시]의 느낌을 따른다.${ownExUsed() ? " 선생님이 직접 쓴 예시가 있으므로 그 문장 끝맺음, 자주 쓰는 표현, 문장 길이와 호흡을 가장 우선으로 따른다. 아래 세부 지침이 선생님 예시와 다르면 선생님 예시를 따른다." : ""}
  - 첫 문장은 학생의 핵심 성향을 규정하며 시작한다(예: '~하는 모습이 매우 인상적인 학생임', '~이 뛰어난 학생으로 ~을 보여줌').
  - 구체적인 장면은 '특히,'로 이끌어 사실을 제시한다. '특히'는 문단마다 한 번 정도만 쓴다.
  - 사실 뒤에는 그 행동이 보여 주는 역량을 해석하는 문장을 붙인다(예: '~하는 태도는 이 학생의 ~을 잘 나타냄').
@@ -793,6 +865,8 @@ document.addEventListener("click", e=>{
   if(t.id==="ai-lines"){ suggestLines(t); return; }
   if(t.id==="fill-sample"){ fillSample(); return; }
   if(t.id==="fill-sample-low"){ fillSampleLow(); return; }
+  const em=t.closest("[data-exmode]");
+  if(em){ S.exMode=em.dataset.exmode; persist(); if(S.exMode==="none"){ go(0); toast("기본 예시의 어투로 시작해요"); } else { const y=window.scrollY; render(); window.scrollTo(0,y); } return; }
   const pa=t.closest("[data-para]"); if(pa){ S.para=pa.dataset.para; const y=window.scrollY; render(); window.scrollTo(0,y); return; }
   const tg=t.closest("[data-target]"); if(tg){ S.target=+tg.dataset.target; const y=window.scrollY; render(); window.scrollTo(0,y); return; }
   if(t.id==="reset-student"){ S=Object.assign(blankState(S),{step:0}); render(); toast("새 학생으로 초기화했어요. 예시·직접 추가 항목은 유지돼요"); return; }
@@ -824,7 +898,7 @@ document.addEventListener("change", e=>{
 });
 document.addEventListener("input", e=>{
   const t=e.target;
-  if(t.dataset.bind){ setPath(t.dataset.bind,t.value); if(t.dataset.bind==="examples") persist(); renderSteps(); renderSum(); return; }
+  if(t.dataset.bind){ setPath(t.dataset.bind,t.value); if(["examples","exGood","exLow"].includes(t.dataset.bind)){ persist(); const c=t.closest(".block"); const cnt=c&&c.querySelector(".block-count b"); if(cnt) cnt.textContent=exCount(t.value); } renderSteps(); renderSum(); return; }
   if(t.dataset.vname!==undefined){ S.versions[+t.dataset.vname].name=t.value; persist(); return; }
   if(t.dataset.vdesc!==undefined){ S.versions[+t.dataset.vdesc].desc=t.value; persist(); return; }
   if(t.dataset.resedit!==undefined){
