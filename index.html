@@ -141,7 +141,7 @@ aside.sum h3{margin:0 0 12px;font-size:15px}
   .panel{padding:16px}
 }
 
-.steps{grid-template-columns:repeat(5,1fr)}
+.steps{grid-template-columns:repeat(var(--n,5),1fr)}
 .block{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px;background:var(--bg)}
 .block .chips .chip{background:var(--surface)}
 .block .chips .chip[aria-pressed="true"]{background:var(--c);color:var(--surface)}
@@ -364,15 +364,20 @@ function stepDone(i){
   if(i===4) return S.results.length>0;
 }
 function stepSub(i){
-  if(i===0){ const n=AREA_KEYS.reduce((a,k)=>a+S.sel[k].length,0); return n?`${n}개 선택`:STEP_META[0].s; }
+  if(i===0){ const n=AREA_KEYS.reduce((a,k)=>a+S.sel[k].length,0); if(S.low) return `역량 ${n} · 관찰 ${S.obs.length}`; return n?`${n}개 선택`:STEP_META[0].s; }
   if(i===1){ const n=filled(S.rec); return n?`${n}/${RECORDS.length}개 입력`:(S.low?"선택 사항":STEP_META[1].s); }
   if(i===2 && S.obs.length){ return `관찰 ${S.obs.length}개 · 메모 ${filled(S.cls)}개`; }
   if(i===2){ const n=filled(S.cls); return n?`${n}/${CLASSACT.length}개 입력`:STEP_META[2].s; }
   return STEP_META[i].s;
 }
+const ORDER = () => S.low ? [0,3,4] : [0,1,2,3,4];
+const stepNo = p => ORDER().indexOf(p) + 1;
+const stepTitle = p => (S.low && p===0) ? "역량·관찰" : STEP_META[p].t;
 function renderSteps(){
-  $("steps").innerHTML = STEP_META.map((m,i)=>`<li><button type="button" data-step="${i}" class="${stepDone(i)?'done':''}" ${S.step===i?'aria-current="step"':''}>
-    <span class="n">STEP ${i+1}</span><span class="t">${m.t}</span><span class="s">${stepSub(i)}</span></button></li>`).join("");
+  const ord = ORDER();
+  $("steps").style.setProperty("--n", ord.length);
+  $("steps").innerHTML = ord.map((i,pos)=>`<li><button type="button" data-step="${i}" class="${stepDone(i)?'done':''}" ${S.step===i?'aria-current="step"':''}>
+    <span class="n">STEP ${pos+1}</span><span class="t">${stepTitle(i)}</span><span class="s">${stepSub(i)}</span></button></li>`).join("");
 }
 function renderSum(){
   const counts = AREA_KEYS.map(k=>S.sel[k].length);
@@ -394,8 +399,8 @@ function renderSum(){
   }).join("") + `<div class="balance ${bad?'bad':''}">${bal}</div>
   <h3 style="margin-top:18px">입력 현황</h3>
   <ul class="checklist">
-    ${chk(filled(S.rec)>0, `3학년 기록 ${filled(S.rec)}/${RECORDS.length}`)}
-    ${chk(filled(S.cls)>0 || S.obs.length>0, `학급 활동 ${filled(S.cls)}/${CLASSACT.length}${S.low?` · 관찰 ${S.obs.length}개`:""}`)}
+    ${S.low ? chk(S.obs.length>0, `관찰 체크 ${S.obs.length}개`) : chk(filled(S.rec)>0, `3학년 기록 ${filled(S.rec)}/${RECORDS.length}`)}
+    ${S.low ? "" : chk(filled(S.cls)>0, `학급 활동 ${filled(S.cls)}/${CLASSACT.length}`)}
     ${chk(stepDone(3), "담임 총평")}
     ${chk(true, `문체 예시 기본 ${BUILTIN_EX.length+BUILTIN_LOW.length}개${S.examples.trim()?" + 추가":""}`)}
   </ul>`;
@@ -403,8 +408,9 @@ function renderSum(){
 
 /* ---------- panels ---------- */
 function navHTML(){
-  const prev = S.step>0 ? `<button class="btn ghost" type="button" data-go="${S.step-1}">← 이전</button>` : `<span></span>`;
-  const next = S.step<4 ? `<button class="btn primary" type="button" data-go="${S.step+1}">다음: ${STEP_META[S.step+1].t} →</button>` : `<span></span>`;
+  const ord=ORDER(), pos=ord.indexOf(S.step);
+  const prev = pos>0 ? `<button class="btn ghost" type="button" data-go="${ord[pos-1]}">← 이전</button>` : `<span></span>`;
+  const next = pos<ord.length-1 ? `<button class="btn primary" type="button" data-go="${ord[pos+1]}">다음: ${stepTitle(ord[pos+1])} →</button>` : `<span></span>`;
   return `<div class="nav">${prev}${next}</div>`;
 }
 function chipHTML(group, v, on, custom){
@@ -426,7 +432,7 @@ function panelStep1(){
       ${addRowHTML(k, `목록에 없는 ${a.label} 역량 직접 입력`)}
     </section>`;
   }).join("");
-  return `<h2>STEP 1 · 역량 선택</h2>
+  return `<h2>STEP 1 · ${stepTitle(0)}</h2>
   <p class="lead">영역마다 이 학생에게 가장 잘 맞는 역량을 1~3개 고르세요. 각 영역 위의 1~5 척도로 학업·공동체·인성 중 어느 역량을 더 강조할지 정할 수 있어요(기본 3, 모두 같으면 고르게 써요).</p>
   <div class="row2">
     <div class="field"><label for="f-name">학생 구분 (행발에는 안 들어가요)</label><input type="text" id="f-name" data-bind="student.name" value="${esc(S.student.name)}" placeholder="예) 3-5 김OO"></div>
@@ -435,9 +441,16 @@ function panelStep1(){
   <label class="low-toggle ${S.low?'on':''}" for="low-mode">
     <input type="checkbox" id="low-mode" ${S.low?'checked':''}>
     <span class="sw" aria-hidden="true"></span>
-    <span><b>활동이 적은 학생 모드</b><br><span class="block-desc">눈에 띄는 활동이 없어도 일상 관찰(출결·수업 태도·관계·역할·성격)을 중심으로, 없는 내용을 지어내지 않고 담백하게 써요. STEP 2는 비워도 되고, STEP 3에 관찰 체크리스트가 생기며, 분량은 약 1100바이트로 줄어요.</span></span>
+    <span><b>활동이 적은 학생 모드</b><br><span class="block-desc">3학년 기록·학급 활동 단계를 건너뛰고, 이 화면에서 역량과 일상 관찰만 고른 뒤 바로 담임 총평으로 넘어가요. 없는 내용은 지어내지 않고 담백하게, 약 1200바이트로 써요.</span></span>
   </label>
   ${blocks}
+  ${S.low ? `${obsHTML()}
+  <div class="field"><label for="f-tnote">교과 선생님·친구에게 들은 한마디 (선택)</label>
+    <span class="hint">담임이 못 본 모습이 나오는 경우가 많아요. 예) 수학 선생님: 질문은 없지만 오답을 끝까지 고쳐 옴</span>
+    <textarea id="f-tnote" data-bind="teacherNote" style="min-height:70px" placeholder="들은 내용을 짧게 적어 주세요.">${esc(S.teacherNote)}</textarea></div>
+  <div class="field"><label for="f-lowmemo">짧은 메모 (선택)</label>
+    <span class="hint">1인 1역이나 눈에 띈 장면이 하나라도 있으면 적어 주세요.</span>
+    <textarea id="f-lowmemo" data-bind="cls.daily" style="min-height:70px" placeholder="예) 우유 당번. 1년 동안 빠짐없이 우유를 나눠 줌.">${esc(S.cls.daily)}</textarea></div>` : ""}
   <div style="display:flex;gap:8px;flex-wrap:wrap">
     <button class="btn" type="button" id="fill-sample">예시 학생으로 채워 보기</button>
     <button class="btn" type="button" id="fill-sample-low">활동 적은 예시 학생</button>
@@ -481,7 +494,7 @@ function obsHTML(){
 function panelStep4(){
   const typeChips = TYPE_KW.map(x=>chipHTML("types",x,S.rev.types.includes(x),false)).concat(S.custom.types.map(x=>chipHTML("types",x,S.rev.types.includes(x),true))).join("");
   const hopeChips = HOPE_KW.map(x=>chipHTML("hopes",x,S.rev.hopes.includes(x),false)).concat(S.custom.hopes.map(x=>chipHTML("hopes",x,S.rev.hopes.includes(x),true))).join("");
-  return `<h2>STEP 4 · 담임 총평</h2>
+  return `<h2>STEP ${stepNo(3)} · 담임 총평</h2>
   <p class="lead">편한 방식으로 하나만 채워도 되고, 여러 개를 함께 써도 돼요. 총평은 행발의 마무리와 전체 어조를 정하는 데 쓰여요.</p>
   <section class="block" style="--c:var(--accent)">
     <div class="block-head"><span class="mode">방식 1</span><b>키워드로 고르기</b><span class="block-desc">이 학생을 한마디로 표현하면?</span></div>
@@ -538,11 +551,11 @@ async function suggestLines(btn){
 function panelStep5(){
   const missing = [];
   AREA_KEYS.forEach(k=>{ if(!S.sel[k].length) missing.push(`${AREAS[k].label} 역량`); });
-  if(!filled(S.rec) && !filled(S.cls)) missing.push("3학년 기록·학급 활동");
+  if(S.low){ if(!S.obs.length && !filled(S.cls)) missing.push("관찰 체크"); } else if(!filled(S.rec) && !filled(S.cls)) missing.push("3학년 기록·학급 활동");
   const warn = missing.length ? `<p class="status err">${missing.join(", ")}이(가) 비어 있어요. 그대로 작성하면 내용이 일반적으로 써질 수 있어요.</p>` : "";
   const res = S.results.length ? `<div class="results">${S.results.map((r,i)=>resultCard(r,i)).join("")}</div>`
     : `<div class="empty">아직 작성한 결과가 없어요. 버튼을 누르면 입력한 내용을 정리해 3가지 버전을 한 번에 작성해요.</div>`;
-  return `<h2>STEP 5 · 행발 작성</h2>
+  return `<h2>STEP ${stepNo(4)} · 행발 작성</h2>
   <p class="lead">${S.student.name? esc(S.student.name)+" 학생 · ":""}같은 내용을 진심의 정도만 다르게 해서 3가지 버전으로 써요. 결과는 바로 고쳐 쓸 수 있고, 바이트 수가 실시간으로 다시 계산돼요.</p>
   <div class="target-row"><b>목표 분량</b>
     <div class="seg" role="radiogroup" aria-label="목표 분량">${[1000,1200,1500].map(t=>`<button type="button" role="radio" aria-checked="${S.target===t}" data-target="${t}">${t===1500?"1500B (최대)":t+"B"}<small>약 ${Math.round((t===1500?1480:t)/3.05)}자</small></button>`).join("")}</div>
@@ -608,7 +621,7 @@ function render(){
   renderSteps(); renderSum();
   $("panel").innerHTML = [panelStep1,panelStep2,panelStep3,panelStep4,panelStep5][S.step]();
 }
-function go(i){ S.step=i; render(); window.scrollTo({top:0,behavior:"smooth"}); }
+function go(i){ if(!ORDER().includes(i)) i = i<3 ? 3 : i; S.step=i; render(); window.scrollTo({top:0,behavior:"smooth"}); }
 
 /* ---------- prompt ---------- */
 function block(list, bind){
@@ -836,7 +849,7 @@ function fillSampleLow(){
   S.sel={acad:["과제 수행의 성실성"], comm:["규칙 준수","친화력"], char:["성실성","정서적 안정"]};
   S.areaW={acad:3,comm:3,char:4};
   S.obs=["3년 개근(지각·결석 없음)","필기를 꼼꼼히 함","과제를 빠짐없이 제출함","친구들과 갈등 없이 원만하게 지냄","청소 구역을 책임감 있게 맡음","말수는 적지만 진중함"];
-  S.cls={role:"우유 당번. 1년 동안 빠짐없이 우유를 나눠 줌.", events:"", daily:"쉬는 시간에도 자리에서 조용히 책을 읽거나 공부함.", attend:"수능 이후에도 정해진 시간에 등교함."};
+  S.cls={role:"", events:"", daily:"우유 당번. 1년 동안 빠짐없이 우유를 나눠 줌. 쉬는 시간에도 자리에서 조용히 책을 읽거나 공부함.", attend:""};
   S.teacherNote="국어 선생님: 발표는 거의 하지 않지만 글쓰기 과제는 늘 성의 있게 써 옴.";
   S.rev={types:["묵묵한 노력형"], line:"눈에 띄지 않는 자리에서도 묵묵히 제 몫을 해내는 학생", scene:"", hopes:["스스로 길을 개척해 나갈 것"], free:"", ai:[]};
   render(); toast("활동이 적은 예시 학생으로 채웠어요");
